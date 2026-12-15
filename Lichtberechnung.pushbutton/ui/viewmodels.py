@@ -18,6 +18,8 @@ except Exception:
         DarkSlateGray = "DarkSlateGray"
         DarkGreen = "DarkGreen"
         DarkRed = "DarkRed"
+        Moccasin = "Moccasin"
+        SaddleBrown = "SaddleBrown"
     Brushes = MockBrushes()
 
     class MockSystem(object):
@@ -100,6 +102,11 @@ class RoomTypeItem(System.Object):
     def CategoryName(self):
         return self._category_name
 
+    @property
+    def Data(self):
+        """Raw room type dict from room_types.json (incl. en_row, asr_row, keywords)."""
+        return self._data
+
     def __str__(self):
         return self._display_name
 
@@ -135,6 +142,8 @@ class RoomViewModel(System.Object):
         self.saved_subcategory_name = None
         self.is_deactivated = False
         self._is_selected = False
+        self.room_type_name = None
+        self.room_type_missing = False
 
     @property
     def IsSelected(self):
@@ -185,12 +194,22 @@ class RoomViewModel(System.Object):
         return u"{} - {}".format(num, self.Name)
 
     @property
+    def RoomTypeLabel(self):
+        if self.room_type_missing:
+            return u"⚠ Raumtyp fehlt"
+        return self.room_type_name or u""
+
+    @property
     def DisplaySubtitle(self):
+        type_part = u" | {}".format(self.RoomTypeLabel) if self.RoomTypeLabel else u""
         if self.cached_summary or self.result:
             em = self.result.em if self.result else self.cached_summary.get("em", 0.0)
-            u0 = self.result.u0 if self.result else self.cached_summary.get("u0", 0.0)
-            return u"{:.1f} m² | Em: {:.0f} lx (Soll: {:.0f} lx)".format(self.room_area, em, self.target_lux)
-        return u"{:.1f} m² | Soll: {:.0f} lx".format(self.room_area, self.target_lux)
+            return u"{:.1f} m² | Em: {:.0f} lx (Soll: {:.0f} lx){}".format(self.room_area, em, self.target_lux, type_part)
+        return u"{:.1f} m² | Soll: {:.0f} lx{}".format(self.room_area, self.target_lux, type_part)
+
+    @property
+    def _needs_room_type(self):
+        return self.room_type_missing and self.result is None and self.cached_summary is None
 
     @property
     def StatusBadgeBg(self):
@@ -202,6 +221,8 @@ class RoomViewModel(System.Object):
         if self.cached_summary:
             is_met = self.cached_summary.get("norm_met", self.cached_summary.get("target_met", False))
             return Brushes.LightGreen if is_met else Brushes.LightCoral
+        if self._needs_room_type:
+            return Brushes.Moccasin
         return Brushes.LightGray
 
     @property
@@ -218,6 +239,8 @@ class RoomViewModel(System.Object):
         if self.cached_summary:
             is_met = self.cached_summary.get("norm_met", self.cached_summary.get("target_met", False))
             return Brushes.DarkGreen if is_met else Brushes.DarkRed
+        if self._needs_room_type:
+            return Brushes.SaddleBrown
         return Brushes.DarkSlateGray
 
     @property
@@ -232,6 +255,8 @@ class RoomViewModel(System.Object):
             em = self.cached_summary.get("em", 0.0)
             u0 = self.cached_summary.get("u0", 0.0)
             return u"{:.0f} lx (U0={:.2f})".format(em, u0)
+        if self._needs_room_type:
+            return u"Raumtyp fehlt"
         return u"Nicht berechnet"
 
     @property

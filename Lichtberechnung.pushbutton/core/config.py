@@ -92,6 +92,7 @@ DEFAULT_TARGET_ILLUMINANCE = 500.0
 DEFAULT_TARGET_U0 = 0.40
 
 # Datendateien für normative Anforderungen (extern geladen)
+import io
 import os
 import json
 
@@ -100,7 +101,8 @@ def _load_req_json(rel_filename):
     full_p = os.path.join(base_dir, "data", rel_filename)
     if os.path.exists(full_p):
         try:
-            with open(full_p, "r", encoding="utf-8") as f:
+            # io.open: IronPython 2.7 kennt kein encoding-Argument bei open()
+            with io.open(full_p, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass

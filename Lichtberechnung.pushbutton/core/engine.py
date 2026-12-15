@@ -281,6 +281,13 @@ class LightingEngine(object):
                 u"Betroffene Typen: {}. Das Ergebnis ist nur eine Grobabschätzung.".format(
                     synthetic_count, u"; ".join(synthetic_types))
             )
+        result.requirements_verified = bool(getattr(settings, "requirements_verified", True))
+        if not result.requirements_verified:
+            result.warnings.append(
+                u"Anforderungswerte für Raumtyp '{}' sind Vorschlagswerte und noch nicht gegen den "
+                u"Normtext geprüft (data/requirements_en_12464_1_2021.json, 'verified').".format(
+                    getattr(settings, "room_type", u""))
+            )
         for dw in diag_warnings:
             result.warnings.append(dw)
 

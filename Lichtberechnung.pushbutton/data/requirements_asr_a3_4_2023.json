@@ -272,6 +272,15 @@
       "target_ev": null,
       "remarks": "",
       "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "ALLG": {
+      "ref": "–",
+      "category": "Ohne Zuordnung",
+      "name": "Keine Zeile in ASR A3.4 Anhang 3 zugeordnet (Sollwert aus Raumtyp)",
+      "min_ra": null,
+      "target_ev": null,
+      "remarks": "Sollwert nach Gefährdungsbeurteilung festlegen.",
+      "norm_source": "ASR A3.4 Anhang 3"
     }
   }
 }

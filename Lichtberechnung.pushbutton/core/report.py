@@ -712,15 +712,21 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
         ))
 
     norm_row_key = getattr(result, "norm_table_row", "34.2")
-    from .config import NORM_TABLE_ROWS
-    row_info = NORM_TABLE_ROWS.get(norm_row_key, {})
-    row_name = row_info.get("name", u"Büro")
+    from .config import NORM_TABLE_ROWS, NORM_REQUIREMENTS_ASR
+    if getattr(result, "normative_profile", "") == "ASR_A3.4":
+        row_info = NORM_REQUIREMENTS_ASR.get(norm_row_key, {})
+        row_ref = row_info.get("ref") or norm_row_key
+        row_ref = u"Anhang 3 Nr. {}".format(row_ref) if row_ref != u"\u2013" else u"Anhang 3"
+    else:
+        row_info = NORM_TABLE_ROWS.get(norm_row_key, {})
+        row_ref = u"Tabellenzeile {}".format(row_info["ref"]) if row_info.get("ref") else (row_info.get("area") or norm_row_key)
+    row_name = row_info.get("name", norm_row_key)
 
     norm_areas_table_html = u""
     if norm_areas_rows:
         norm_areas_table_html = NORM_AREAS_TABLE_TEMPLATE.format(
             norm_std=escape_html(norm_std),
-            ref=escape_html(norm_row_key),
+            ref=escape_html(row_ref),
             name=escape_html(row_name),
             rows=u"".join(norm_areas_rows)
         )

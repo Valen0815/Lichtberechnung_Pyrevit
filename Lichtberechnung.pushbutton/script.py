@@ -50,6 +50,10 @@ from core.report import (
 )
 from core.report import clean_source_label
 from core.storage import get_project_storage_info, load_project_cache, save_project_cache
+from core.room_types import (
+    find_room_type, find_type_by_name, apply_room_type, settings_for_room_type,
+    room_type_requirements, norm_row_label, work_posture_for_height
+)
 from core.logger import log_info, log_warning, log_error, log_debug, get_last_error
 
 from revit_adapter.common import (
@@ -166,16 +170,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                     self.active_room_vm.custom_settings = cur_s
                     self.active_room_vm.target_lux = cur_s.target_illuminance
                     self.active_room_vm.target_source = cur_s.target_source
-                    if hasattr(self, "CboMainCategory") and self.CboMainCategory and self.CboMainCategory.SelectedIndex >= 0:
-                        self.active_room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-                        sel_cat = self.CboMainCategory.SelectedItem
-                        if sel_cat:
-                            self.active_room_vm.saved_category_name = getattr(sel_cat, "Name", "")
-                    if hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedIndex >= 0:
-                        self.active_room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
-                        sel_sub = self.CboSubCategory.SelectedItem
-                        if sel_sub:
-                            self.active_room_vm.saved_subcategory_name = getattr(sel_sub, "Name", "")
+                    self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
                 except Exception:
                     pass
 
@@ -261,12 +256,14 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.room_presets = []
         self.category_items = []
         self.flat_room_presets_objs = []
+        self.room_type_catalog = []
 
         if os.path.exists(types_file):
             try:
                 with codecs.open(types_file, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     cats_raw = data.get("categories", [])
+                    self.room_type_catalog = cats_raw
                     if cats_raw:
                         for cat in cats_raw:
                             c_name = cat.get("name", u"")
@@ -281,6 +278,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                     else:
                         flat_types = data.get("room_types", [])
                         self.room_presets = flat_types
+                        self.room_type_catalog = [{"name": u"Standard", "types": flat_types}]
                         sub_types = [RoomTypeItem(rt, u"Allgemein") for rt in flat_types]
                         self.flat_room_presets_objs = list(sub_types)
                         self.category_items.append(RoomCategoryItem(u"Standard", sub_types))
@@ -339,35 +337,57 @@ class LichtberechnungWindow(forms.WPFWindow):
         except Exception:
             pass
 
+    def current_norm_profile(self):
+        """Normative profile selected in the UI ('EN12464-1:2021' or 'ASR_A3.4')."""
+        try:
+            if hasattr(self, "CboNormProfile") and self.CboNormProfile and self.CboNormProfile.SelectedIndex == 1:
+                return "ASR_A3.4"
+        except Exception:
+            pass
+        return "EN12464-1:2021"
+
+    def apply_preset_targets(self, preset):
+        """Sets target illuminance, U0 and source of a room type for the selected profile."""
+        if not preset:
+            return
+        profile = self.current_norm_profile()
+        req = room_type_requirements(preset.Data, profile)
+        self.TxtTargetLux.Text = u"{:.0f}".format(req["target_illuminance"])
+        if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
+            self.TxtTargetU0.Text = u"{:.2f}".format(req["target_u0"])
+        norm_name = u"ASR A3.4" if profile == "ASR_A3.4" else u"DIN EN 12464-1"
+        self.TxtTargetSource.Text = u"Quelle: {} {} ('{}')".format(
+            norm_name, norm_row_label(req.get("norm_table_row"), profile), preset.Name)
+
     def apply_preset_to_inputs(self, preset):
         """Populates parameter textboxes from a RoomTypeItem preset."""
         try:
             if not preset:
                 return
-            self.TxtTargetLux.Text = str(int(preset.TargetLux))
-            self.TxtTargetSource.Text = u"Quelle: Normvorgabe DIN EN 12464-1 ('{}')".format(preset.Name)
-            if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
-                self.TxtTargetU0.Text = u"{:.2f}".format(getattr(preset, "TargetU0", 0.60))
+            self.apply_preset_targets(preset)
             self.TxtCalcHeight.Text = str(preset.CalcHeight)
             self.TxtMaintenanceFactor.Text = str(preset.MaintenanceFactor)
             self.TxtWallZone.Text = str(preset.WallZone)
             if hasattr(self, "CboWorkPosture") and self.CboWorkPosture:
+                # Ereignis unterdrücken: OnWorkPostureChanged würde die Nutzebene des
+                # Raumtyps (z. B. 0,00 m bei Fluren) mit 0,75/0,85/0,20 m überschreiben
+                prev_loading = getattr(self, "_loading_room_inputs", False)
+                self._loading_room_inputs = True
                 try:
-                    h = float(preset.CalcHeight)
-                    if abs(h - 0.85) < 0.05:
-                        self.CboWorkPosture.SelectedIndex = 1
-                    elif abs(h - 0.20) < 0.05:
-                        self.CboWorkPosture.SelectedIndex = 2
-                    else:
-                        self.CboWorkPosture.SelectedIndex = 0
+                    posture = work_posture_for_height(float(preset.CalcHeight))
+                    self.CboWorkPosture.SelectedIndex = {"standing": 1, "traffic": 2}.get(posture, 0)
                 except Exception:
                     pass
+                finally:
+                    self._loading_room_inputs = prev_loading
             self.update_standard_info(preset)
         except Exception:
             pass
 
     def OnWorkPostureChanged(self, sender, e):
         """Updates TxtCalcHeight when user changes work posture."""
+        if getattr(self, "_loading_room_inputs", False):
+            return
         try:
             if not hasattr(self, "CboWorkPosture") or not self.CboWorkPosture:
                 return
@@ -394,6 +414,11 @@ class LichtberechnungWindow(forms.WPFWindow):
                     self.TxtStandardInfo.Text = u"Normativer Bezug: DIN EN 12464-1 & ASR A3.4"
                 else:
                     self.TxtStandardInfo.Text = u"Normativer Bezug: DIN EN 12464-1:2021"
+            # Sollwerte des Raumtyps für das gewählte Regelwerk (z. B. Flur: EN 100 lx, ASR 50 lx)
+            if not getattr(self, "_loading_room_inputs", False) and hasattr(self, "CboSubCategory") and self.CboSubCategory:
+                preset = self.CboSubCategory.SelectedItem
+                if preset:
+                    self.apply_preset_targets(preset)
         except Exception:
             pass
 
@@ -412,6 +437,9 @@ class LichtberechnungWindow(forms.WPFWindow):
             selected_sub = self.CboSubCategory.SelectedItem
             if selected_sub:
                 self.apply_preset_to_inputs(selected_sub)
+                if self.active_room_vm:
+                    self.active_room_vm.room_type_missing = False
+                    self.active_room_vm.room_type_name = selected_sub.Name
         except Exception:
             pass
 
@@ -530,7 +558,13 @@ class LichtberechnungWindow(forms.WPFWindow):
 
                 area_m2 = (s.Area * SQFT_TO_SQMETERS) if (hasattr(s, "Area") and s.Area > 0) else 0.0
 
-                target_lux, target_src = SpaceExtractor.extract_target_illuminance(s, self.room_presets)
+                # Sollwert: Revit-Parameter, sonst Raumtyp (Zuordnung über Raumname), sonst 500 lx
+                target_lux, target_src = SpaceExtractor.extract_target_illuminance(s, None)
+                type_hit = find_room_type(r_name, self.room_type_catalog)
+                if type_hit and not target_src.startswith(u"Revit"):
+                    rt_data = self.room_type_catalog[type_hit[0]]["types"][type_hit[1]]
+                    target_lux = float(rt_data.get("target_lux", target_lux))
+                    target_src = u"Raumtyp '{}'".format(rt_data.get("name", u""))
 
                 vm = RoomViewModel(s, s_id, r_name, r_num, area_m2, target_lux, target_src)
                 vm._on_selected_changed = self._on_room_checked_changed
@@ -682,6 +716,10 @@ class LichtberechnungWindow(forms.WPFWindow):
                                 self.calculation_results[s_id] = res_obj
                             except Exception as restore_ex:
                                 print(u"Hinweis: Konnte Ergebnis für Raum {} nicht aus Cache deserialisieren: {}".format(s_id, restore_ex))
+
+                hit = self.resolve_room_type(vm)
+                vm.room_type_missing = hit is None
+                vm.room_type_name = self.category_items[hit[0]].Types[hit[1]].Name if hit else None
 
                 self.room_models.append(vm)
             except Exception:
@@ -940,48 +978,102 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.refresh_room_list()
         self.refresh_multi_room_grid()
 
+    def resolve_room_type(self, room_vm):
+        """
+        Room type of a room as (cat_idx, sub_idx) or None:
+        1. stored type (by name), 2. stored indices, 3. keyword match on the room name.
+        Older project files stored 'Unterrichtsräume' (0, 0) as silent fallback for
+        every room that was clicked; if the room name clearly points to another type,
+        the name match wins over such a stored (0, 0).
+        """
+        cats = getattr(self, "room_type_catalog", None) or []
+        hit = find_type_by_name(cats, getattr(room_vm, "saved_category_name", None),
+                                getattr(room_vm, "saved_subcategory_name", None))
+        if hit:
+            return hit
+        name_hit = find_room_type(getattr(room_vm, "Name", u""), cats)
+        c_idx = getattr(room_vm, "saved_category_idx", None)
+        s_idx = getattr(room_vm, "saved_subcategory_idx", None)
+        if c_idx is not None and s_idx is not None:
+            try:
+                c_idx, s_idx = int(c_idx), int(s_idx)
+                if 0 <= c_idx < len(cats) and 0 <= s_idx < len(cats[c_idx].get("types", [])):
+                    if (c_idx, s_idx) == (0, 0) and name_hit and name_hit != (0, 0):
+                        return name_hit
+                    return (c_idx, s_idx)
+            except (TypeError, ValueError):
+                pass
+        return name_hit
+
+    def room_type_item(self, hit):
+        """RoomTypeItem for (cat_idx, sub_idx) or None."""
+        if not hit:
+            return None
+        try:
+            return self.category_items[hit[0]].Types[hit[1]]
+        except (IndexError, AttributeError):
+            return None
+
+    def selected_room_type_hit(self):
+        """(cat_idx, sub_idx) of the room type selected in the UI, or None."""
+        try:
+            c_idx = self.CboMainCategory.SelectedIndex
+            s_idx = self.CboSubCategory.SelectedIndex
+        except AttributeError:
+            return None
+        if c_idx is None or s_idx is None or c_idx < 0 or s_idx < 0:
+            return None
+        return (c_idx, s_idx)
+
+    def store_room_type(self, room_vm, hit):
+        """Remembers the room type of a room (indices and names)."""
+        item = self.room_type_item(hit)
+        if not item:
+            return
+        room_vm.saved_category_idx = hit[0]
+        room_vm.saved_subcategory_idx = hit[1]
+        room_vm.saved_category_name = self.category_items[hit[0]].Name
+        room_vm.saved_subcategory_name = item.Name
+        room_vm.room_type_name = item.Name
+        room_vm.room_type_missing = False
+
+    def build_settings_for_room(self, room_vm, ui_settings):
+        """
+        Calculation settings for one room of a (multi-room) calculation, or None if
+        the room has no room type (it is then skipped instead of being evaluated
+        against wrong requirements).
+        - active room: current UI inputs (already contain its room type requirements)
+        - room with stored settings: stored settings, requirements refreshed from its room type
+        - otherwise: method options from the UI, planning values and requirements from its room type
+        """
+        if room_vm == self.active_room_vm:
+            has_type = hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedItem is not None
+            return ui_settings if has_type else None
+
+        hit = self.resolve_room_type(room_vm)
+        item = self.room_type_item(hit)
+        if not item:
+            return None
+        self.store_room_type(room_vm, hit)
+
+        cs = getattr(room_vm, "custom_settings", None)
+        if cs:
+            # Eingegebene Sollwerte nur behalten, wenn sie zum selben Raumtyp gehören
+            same_type = (getattr(cs, "room_type", None) == item.Name)
+            room_settings = apply_room_type(cs, item.Data, keep_user_targets=same_type)
+        else:
+            room_settings = settings_for_room_type(ui_settings, item.Data)
+        if (room_vm.target_source or u"").startswith(u"Revit"):
+            room_settings = room_settings.clone(target_illuminance=room_vm.target_lux,
+                                                target_source=room_vm.target_source)
+        return room_settings
+
     def find_matching_category(self, room_name):
-        """Finds best (cat_idx, sub_idx) in norm presets for a given room name."""
-        name_lower = (room_name or u"").lower()
-        matched_cat_idx = None
-        matched_sub_idx = None
-
-        # 1. Search subcategories for keyword matches
-        for c_idx, cat in enumerate(self.category_items):
-            for s_idx, t in enumerate(cat.Types):
-                t_name_lower = t.Name.lower()
-                keywords = [w for w in t_name_lower.replace("/", " ").replace("-", " ").replace("(", " ").replace(")", " ").split() if len(w) >= 4]
-                if any(kw in name_lower for kw in keywords):
-                    matched_cat_idx = c_idx
-                    matched_sub_idx = s_idx
-                    break
-            if matched_cat_idx is not None:
-                break
-
-        # 2. Category keyword matching if no specific subcategory matched
-        if matched_cat_idx is None:
-            if any(w in name_lower for w in [u"klasse", u"unterricht", u"schule", u"hörsaal", u"tafel", u"seminar"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"ausbildung" in c.Name.lower() or u"schule" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"büro", u"office", u"besprech", u"beratung", u"arbeitsplatz"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"büro" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"flur", u"gang", u"treppe", u"erschließ"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"verkehr" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"wc", u"sanitär", u"bad", u"toilette", u"dusche"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"sanitär" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"küche", u"kantine", u"tee", u"speise"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"pause" in c.Name.lower() or u"kantine" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"technik", u"schalt", u"ltd", u"zentrale", u"elektro"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"technik" in c.Name.lower() or u"kontroll" in c.Name.lower()), None)
-            elif any(w in name_lower for w in [u"lager", u"archiv", u"depot"]):
-                matched_cat_idx = next((i for i, c in enumerate(self.category_items) if u"lager" in c.Name.lower()), None)
-
-        if matched_cat_idx is None:
-            matched_cat_idx = 0
-            matched_sub_idx = 0
-        elif matched_sub_idx is None:
-            matched_sub_idx = 0
-
-        return matched_cat_idx, matched_sub_idx
+        """Finds (cat_idx, sub_idx) for a room name, or (None, None) if no room type matches."""
+        hit = find_room_type(room_name, getattr(self, "room_type_catalog", None) or [])
+        if hit:
+            return hit
+        return None, None
 
     def OnRoomSelectionChanged(self, sender, e):
         """Updates right-side tabs when user clicks a room."""
@@ -1000,10 +1092,10 @@ class LichtberechnungWindow(forms.WPFWindow):
                     self.active_room_vm.custom_settings = prev_settings
                     self.active_room_vm.target_lux = prev_settings.target_illuminance
                     self.active_room_vm.target_source = prev_settings.target_source
-                    if hasattr(self, "CboMainCategory") and self.CboMainCategory and self.CboMainCategory.SelectedIndex >= 0:
-                        self.active_room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-                    if hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedIndex >= 0:
-                        self.active_room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
+                    if (hasattr(self, "CboMainCategory") and self.CboMainCategory and self.CboMainCategory.SelectedIndex >= 0
+                            and hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedIndex >= 0):
+                        self.store_room_type(self.active_room_vm,
+                                             (self.CboMainCategory.SelectedIndex, self.CboSubCategory.SelectedIndex))
                 except Exception:
                     pass
 
@@ -1034,29 +1126,14 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.TxtActiveRoomArea.Text = u"{:.2f} m²".format(geom.area)
             self.TxtActiveRoomHeight.Text = u"{:.2f} m".format(geom.height)
 
-            # Determine category and subcategory indices
-            cat_idx = getattr(selected_vm, "saved_category_idx", None)
-            sub_idx = getattr(selected_vm, "saved_subcategory_idx", None)
-            cat_name = getattr(selected_vm, "saved_category_name", None)
-            sub_name = getattr(selected_vm, "saved_subcategory_name", None)
-
-            # Match by name if available (resilient across sessions)
-            if cat_name and hasattr(self, "category_items"):
-                for c_i, c_obj in enumerate(self.category_items):
-                    if c_obj.Name == cat_name:
-                        cat_idx = c_i
-                        if sub_name:
-                            for s_i, s_obj in enumerate(c_obj.Types):
-                                if s_obj.Name == sub_name or getattr(s_obj, "DisplayName", "") == sub_name:
-                                    sub_idx = s_i
-                                    break
-                        break
-
-            if cat_idx is None:
-                cat_idx, sub_idx = self.find_matching_category(geom.name)
+            # Determine room type: stored type, else keyword match on the room name
+            type_hit = self.resolve_room_type(selected_vm)
+            selected_vm.room_type_missing = type_hit is None
+            cat_idx, sub_idx = type_hit if type_hit else (None, None)
 
             # Update category combos FIRST with suppressed events to prevent overwriting inputs
             self._suppress_category_event = True
+            self._loading_room_inputs = True
             try:
                 if cat_idx is not None and cat_idx < len(self.category_items):
                     self.CboMainCategory.SelectedIndex = cat_idx
@@ -1064,103 +1141,132 @@ class LichtberechnungWindow(forms.WPFWindow):
                     if sub_idx is not None and sub_idx < len(self.category_items[cat_idx].Types):
                         self.CboSubCategory.SelectedIndex = sub_idx
                         self.update_standard_info(self.category_items[cat_idx].Types[sub_idx])
+                        selected_vm.room_type_name = self.category_items[cat_idx].Types[sub_idx].Name
+                else:
+                    # Kein Raumtyp erkannt: nichts still annehmen, Nutzer muss wählen
+                    self.CboSubCategory.SelectedIndex = -1
+                    self.CboMainCategory.SelectedIndex = -1
+                    if hasattr(self, "TxtStandardInfo") and self.TxtStandardInfo:
+                        self.TxtStandardInfo.Text = u"⚠ Kein Raumtyp erkannt – bitte Kategorie und Raumtyp wählen."
             finally:
                 self._suppress_category_event = False
 
             # Populate parameter inputs: use custom_settings if present, else preset/defaults
-            if getattr(selected_vm, "custom_settings", None):
-                cs = selected_vm.custom_settings
-                self.TxtTargetLux.Text = u"{:.0f}".format(cs.target_illuminance)
-                self.TxtTargetSource.Text = u"Quelle: {}".format(clean_source_label(cs.target_source))
-                if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
-                    self.TxtTargetU0.Text = u"{:.2f}".format(getattr(cs, "target_u0", 0.60) if cs.target_u0 is not None else 0.60)
-                self.TxtCalcHeight.Text = u"{:.2f}".format(cs.calc_height)
-                self.TxtMaintenanceFactor.Text = u"{:.2f}".format(cs.maintenance_factor) if cs.maintenance_factor is not None else u"0.80"
-                self.TxtWallZone.Text = u"{:.2f}".format(cs.wall_zone_offset if cs.wall_zone_offset is not None else 0.50)
-                if hasattr(self, "ChkExcludeBorderBand") and self.ChkExcludeBorderBand:
-                    self.ChkExcludeBorderBand.IsChecked = bool(getattr(cs, "exclude_border_band", True))
-                rho_c_pct = int(round(cs.rho_ceiling * 100))
-                rho_w_pct = int(round(cs.rho_walls * 100))
-                rho_f_pct = int(round(cs.rho_floor * 100))
-                self.TxtReflectances.Text = u"{} / {} / {}".format(rho_c_pct, rho_w_pct, rho_f_pct)
-                if hasattr(self, "CboGridSpacing") and self.CboGridSpacing:
-                    if abs(cs.grid_spacing - 0.25) < 0.05:
-                        self.CboGridSpacing.SelectedIndex = 1
-                    elif abs(cs.grid_spacing - 1.0) < 0.05:
-                        self.CboGridSpacing.SelectedIndex = 3
-                    elif getattr(cs, "grid_profile", None) and getattr(cs.grid_profile, "custom_spacing", None) is None:
-                        self.CboGridSpacing.SelectedIndex = 0
-                    else:
-                        self.CboGridSpacing.SelectedIndex = 2
-                if hasattr(self, "CboNormProfile") and self.CboNormProfile:
-                    np = str(getattr(cs, "normative_profile", "EN12464-1:2021"))
-                    if getattr(cs, "compare_profiles", False):
-                        self.CboNormProfile.SelectedIndex = 2
-                    elif "ASR" in np.upper():
-                        self.CboNormProfile.SelectedIndex = 1
-                    else:
-                        self.CboNormProfile.SelectedIndex = 0
-                if hasattr(self, "CboWorkPosture") and self.CboWorkPosture:
-                    wp = str(getattr(cs, "work_posture", "sitting")).lower()
-                    if "stand" in wp:
-                        self.CboWorkPosture.SelectedIndex = 1
-                    elif "traffic" in wp or "verkehr" in wp:
-                        self.CboWorkPosture.SelectedIndex = 2
-                    elif "custom" in wp or "benutzer" in wp:
-                        self.CboWorkPosture.SelectedIndex = 3
-                    else:
-                        self.CboWorkPosture.SelectedIndex = 0
-                if hasattr(self, "CboIndirectMethod") and self.CboIndirectMethod:
-                    im = str(getattr(cs, "indirect_method", "radiosity")).lower()
-                    if not getattr(cs, "include_interreflections", True) or im in ("none", "false", "off"):
-                        self.CboIndirectMethod.SelectedIndex = 2
-                    elif "split" in im:
-                        self.CboIndirectMethod.SelectedIndex = 1
-                    else:
-                        self.CboIndirectMethod.SelectedIndex = 0
-                if hasattr(self, "CboPatchSize") and self.CboPatchSize:
-                    ps = float(getattr(cs, "target_patch_size", 0.80) or 0.80)
-                    if abs(ps - 0.40) < 0.05:
-                        self.CboPatchSize.SelectedIndex = 1
-                    elif abs(ps - 1.20) < 0.05:
-                        self.CboPatchSize.SelectedIndex = 2
-                    else:
-                        self.CboPatchSize.SelectedIndex = 0
-                if hasattr(self, "ChkInterreflections") and self.ChkInterreflections:
-                    self.ChkInterreflections.IsChecked = cs.include_interreflections
-            else:
-                selected_preset = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
-                if selected_preset:
-                    self.apply_preset_to_inputs(selected_preset)
-                else:
-                    self.TxtTargetLux.Text = u"{:.0f}".format(selected_vm.target_lux)
-                    self.TxtTargetSource.Text = u"Quelle: {}".format(clean_source_label(selected_vm.target_source))
-                    if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
-                        self.TxtTargetU0.Text = u"0.60"
+            try:
+                self._populate_room_inputs(selected_vm)
+            finally:
+                self._loading_room_inputs = False
 
-            # Update luminaires table
-            lum_obs = ObservableCollection[System.Object]()
-            for lum in selected_vm.luminaires:
-                lum_obs.Add(LuminaireViewModel(lum, getattr(self.active_room_vm, "geometry", None)))
-            self.DgLuminaires.ItemsSource = lum_obs
-
-            # Update distinct luminaire types in CboLuminaireTypes
-            self.update_luminaire_types_combo(selected_vm.luminaires)
-
-            total_fixtures = len(self.all_fixtures_elements) if self.all_fixtures_elements is not None else 0
-            self.TxtStatus.Text = u"Raum '{}' (Nr. {}): {} Leuchten erfasst (Modell gesamt: {} Leuchten).".format(
-                geom.name, geom.number, len(selected_vm.luminaires), total_fixtures
-            )
-
-            # If already calculated, show results
-            if selected_vm.result:
-                self.display_result(selected_vm.result)
-            elif selected_vm.cached_summary:
-                self.display_cached_summary(selected_vm.cached_summary)
-            else:
-                self.clear_result_display()
+            self._show_room_details(selected_vm, geom)
         except Exception as ex:
+            self._loading_room_inputs = False
             self.TxtStatus.Text = u"Hinweis: Raumauswahl aktualisiert ({})".format(ex)
+
+    def _populate_room_inputs(self, selected_vm):
+        """Fills the parameter inputs from the room's stored settings or its room type."""
+        if getattr(selected_vm, "custom_settings", None):
+            cs = selected_vm.custom_settings
+            self.TxtTargetLux.Text = u"{:.0f}".format(cs.target_illuminance)
+            self.TxtTargetSource.Text = u"Quelle: {}".format(clean_source_label(cs.target_source))
+            if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
+                self.TxtTargetU0.Text = u"{:.2f}".format(getattr(cs, "target_u0", 0.60) if cs.target_u0 is not None else 0.60)
+            self.TxtCalcHeight.Text = u"{:.2f}".format(cs.calc_height)
+            self.TxtMaintenanceFactor.Text = u"{:.2f}".format(cs.maintenance_factor) if cs.maintenance_factor is not None else u"0.80"
+            self.TxtWallZone.Text = u"{:.2f}".format(cs.wall_zone_offset if cs.wall_zone_offset is not None else 0.50)
+            if hasattr(self, "ChkExcludeBorderBand") and self.ChkExcludeBorderBand:
+                self.ChkExcludeBorderBand.IsChecked = bool(getattr(cs, "exclude_border_band", True))
+            rho_c_pct = int(round(cs.rho_ceiling * 100))
+            rho_w_pct = int(round(cs.rho_walls * 100))
+            rho_f_pct = int(round(cs.rho_floor * 100))
+            self.TxtReflectances.Text = u"{} / {} / {}".format(rho_c_pct, rho_w_pct, rho_f_pct)
+            if hasattr(self, "CboGridSpacing") and self.CboGridSpacing:
+                if abs(cs.grid_spacing - 0.25) < 0.05:
+                    self.CboGridSpacing.SelectedIndex = 1
+                elif abs(cs.grid_spacing - 1.0) < 0.05:
+                    self.CboGridSpacing.SelectedIndex = 3
+                elif getattr(cs, "grid_profile", None) and getattr(cs.grid_profile, "custom_spacing", None) is None:
+                    self.CboGridSpacing.SelectedIndex = 0
+                else:
+                    self.CboGridSpacing.SelectedIndex = 2
+            if hasattr(self, "CboNormProfile") and self.CboNormProfile:
+                np = str(getattr(cs, "normative_profile", "EN12464-1:2021"))
+                if getattr(cs, "compare_profiles", False):
+                    self.CboNormProfile.SelectedIndex = 2
+                elif "ASR" in np.upper():
+                    self.CboNormProfile.SelectedIndex = 1
+                else:
+                    self.CboNormProfile.SelectedIndex = 0
+            if hasattr(self, "CboWorkPosture") and self.CboWorkPosture:
+                wp = str(getattr(cs, "work_posture", "sitting")).lower()
+                if "stand" in wp:
+                    self.CboWorkPosture.SelectedIndex = 1
+                elif "traffic" in wp or "verkehr" in wp:
+                    self.CboWorkPosture.SelectedIndex = 2
+                elif "custom" in wp or "benutzer" in wp:
+                    self.CboWorkPosture.SelectedIndex = 3
+                else:
+                    self.CboWorkPosture.SelectedIndex = 0
+            if hasattr(self, "CboIndirectMethod") and self.CboIndirectMethod:
+                im = str(getattr(cs, "indirect_method", "radiosity")).lower()
+                if not getattr(cs, "include_interreflections", True) or im in ("none", "false", "off"):
+                    self.CboIndirectMethod.SelectedIndex = 2
+                elif "split" in im:
+                    self.CboIndirectMethod.SelectedIndex = 1
+                else:
+                    self.CboIndirectMethod.SelectedIndex = 0
+            if hasattr(self, "CboPatchSize") and self.CboPatchSize:
+                ps = float(getattr(cs, "target_patch_size", 0.80) or 0.80)
+                if abs(ps - 0.40) < 0.05:
+                    self.CboPatchSize.SelectedIndex = 1
+                elif abs(ps - 1.20) < 0.05:
+                    self.CboPatchSize.SelectedIndex = 2
+                else:
+                    self.CboPatchSize.SelectedIndex = 0
+            if hasattr(self, "ChkInterreflections") and self.ChkInterreflections:
+                self.ChkInterreflections.IsChecked = cs.include_interreflections
+        else:
+            selected_preset = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
+            if selected_preset:
+                self.apply_preset_to_inputs(selected_preset)
+            else:
+                self.TxtTargetLux.Text = u"{:.0f}".format(selected_vm.target_lux)
+                self.TxtTargetSource.Text = u"Quelle: {}".format(clean_source_label(selected_vm.target_source))
+                if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
+                    self.TxtTargetU0.Text = u"0.60"
+
+        # Gespeicherte Sollwerte gehören zu einem anderen Raumtyp (z. B. alter Standard
+        # 'Unterrichtsräume'): Sollwerte des jetzt zugeordneten Raumtyps anzeigen
+        cs = getattr(selected_vm, "custom_settings", None)
+        sub_item = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
+        if cs is not None and sub_item is not None and getattr(cs, "room_type", None) != sub_item.Name:
+            self.apply_preset_targets(sub_item)
+
+    def _show_room_details(self, selected_vm, geom):
+        """Updates luminaire table, status line and result display for the selected room."""
+        # Update luminaires table
+        lum_obs = ObservableCollection[System.Object]()
+        for lum in selected_vm.luminaires:
+            lum_obs.Add(LuminaireViewModel(lum, getattr(self.active_room_vm, "geometry", None)))
+        self.DgLuminaires.ItemsSource = lum_obs
+
+        # Update distinct luminaire types in CboLuminaireTypes
+        self.update_luminaire_types_combo(selected_vm.luminaires)
+
+        total_fixtures = len(self.all_fixtures_elements) if self.all_fixtures_elements is not None else 0
+        self.TxtStatus.Text = u"Raum '{}' (Nr. {}): {} Leuchten erfasst (Modell gesamt: {} Leuchten).".format(
+            geom.name, geom.number, len(selected_vm.luminaires), total_fixtures
+        )
+
+        if getattr(selected_vm, "room_type_missing", False):
+            self.TxtStatus.Text += u" ⚠ Kein Raumtyp zugeordnet – Raum wird erst nach Wahl des Raumtyps berechnet."
+
+        # If already calculated, show results
+        if selected_vm.result:
+            self.display_result(selected_vm.result)
+        elif selected_vm.cached_summary:
+            self.display_cached_summary(selected_vm.cached_summary)
+        else:
+            self.clear_result_display()
 
     def update_luminaire_types_combo(self, luminaires):
         """Populates CboLuminaireTypes with distinct Familientypen from given luminaires."""
@@ -1207,21 +1313,15 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.apply_preset_to_inputs(preset)
 
             if self.active_room_vm:
-                self.active_room_vm.target_lux = preset.TargetLux
-                self.active_room_vm.target_source = u"Normvorgabe DIN EN 12464-1 ('{}')".format(preset.Name)
-                if hasattr(self, "CboMainCategory") and self.CboMainCategory:
-                    self.active_room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-                    sel_cat = self.CboMainCategory.SelectedItem
-                    if sel_cat:
-                        self.active_room_vm.saved_category_name = getattr(sel_cat, "Name", "")
-                if hasattr(self, "CboSubCategory") and self.CboSubCategory:
-                    self.active_room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
-                    sel_sub = self.CboSubCategory.SelectedItem
-                    if sel_sub:
-                        self.active_room_vm.saved_subcategory_name = getattr(sel_sub, "Name", "")
-                self.active_room_vm.custom_settings = self.get_current_settings()
+                # Sollwerte wie in den Eingabefeldern (abhängig vom Normprofil EN / ASR)
+                applied = self.get_current_settings()
+                self.active_room_vm.custom_settings = applied
+                self.active_room_vm.target_lux = applied.target_illuminance
+                self.active_room_vm.target_source = applied.target_source
+                self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
                 self._is_dirty = True
                 self.save_cache()
+                self.refresh_room_list(preserve_selection=True)
                 self.TxtStatus.Text = u"Werte aus Norm '{}' ({:.0f} lx) für Raum '{}' übernommen und gespeichert.".format(
                     preset.Name, preset.TargetLux, self.active_room_vm.Name
                 )
@@ -1469,7 +1569,30 @@ class LichtberechnungWindow(forms.WPFWindow):
         )
 
         if existing:
-            return existing.clone(
+            cur = existing.clone(
+                calc_height=calc_h,
+                grid_spacing=spacing,
+                maintenance_factor=mf,
+                rho_ceiling=rho_c,
+                rho_walls=rho_w,
+                rho_floor=rho_f,
+                target_illuminance=target_lux,
+                target_source=clean_source_label(self.TxtTargetSource.Text) or u"Normvorgabe DIN EN 12464-1",
+                room_type=room_type_name,
+                wall_zone_offset=wz,
+                include_interreflections=include_refl,
+                target_u0=target_u0,
+                exclude_border_band=exclude_bb,
+                normative_profile=norm_profile,
+                evaluation_standard=eval_std,
+                work_posture=posture,
+                compare_profiles=compare_prof,
+                indirect_method=indirect_method,
+                target_patch_size=patch_size,
+                grid_custom_spacing=custom_sp
+            )
+        else:
+            cur = CalculationSettings(
                 calc_height=calc_h,
                 grid_spacing=spacing,
                 maintenance_factor=mf,
@@ -1492,28 +1615,12 @@ class LichtberechnungWindow(forms.WPFWindow):
                 grid_profile=grid_prof
             )
 
-        return CalculationSettings(
-            calc_height=calc_h,
-            grid_spacing=spacing,
-            maintenance_factor=mf,
-            rho_ceiling=rho_c,
-            rho_walls=rho_w,
-            rho_floor=rho_f,
-            target_illuminance=target_lux,
-            target_source=clean_source_label(self.TxtTargetSource.Text) or u"Normvorgabe DIN EN 12464-1",
-            room_type=room_type_name,
-            wall_zone_offset=wz,
-            include_interreflections=include_refl,
-            target_u0=target_u0,
-            exclude_border_band=exclude_bb,
-            normative_profile=norm_profile,
-            evaluation_standard=eval_std,
-            work_posture=posture,
-            compare_profiles=compare_prof,
-            indirect_method=indirect_method,
-            target_patch_size=patch_size,
-            grid_profile=grid_prof
-        )
+        # Anforderungen (Wand, Decke, Ez, UGR, Normzeile) immer aus dem gewählten Raumtyp;
+        # Sollwert und U0 bleiben die im Fenster eingegebenen Werte.
+        sub_item = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
+        if sub_item is not None and hasattr(sub_item, "Data"):
+            cur = apply_room_type(cur, sub_item.Data, keep_user_targets=True)
+        return cur
 
     def OnSaveSettings(self, sender, e):
         """Saves current UI parameter settings to the active room and persists to project storage."""
@@ -1526,16 +1633,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.active_room_vm.target_lux = settings.target_illuminance
             self.active_room_vm.target_source = u"Manuelle Vorgabe ({:.0f} lx)".format(settings.target_illuminance)
             self.active_room_vm.custom_settings = settings
-            if hasattr(self, "CboMainCategory") and self.CboMainCategory:
-                self.active_room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-                sel_cat = self.CboMainCategory.SelectedItem
-                if sel_cat:
-                    self.active_room_vm.saved_category_name = getattr(sel_cat, "Name", "")
-            if hasattr(self, "CboSubCategory") and self.CboSubCategory:
-                self.active_room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
-                sel_sub = self.CboSubCategory.SelectedItem
-                if sel_sub:
-                    self.active_room_vm.saved_subcategory_name = getattr(sel_sub, "Name", "")
+            self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
 
             self.TxtTargetSource.Text = u"Quelle: Manuelle Vorgabe ({:.0f} lx)".format(settings.target_illuminance)
             self.refresh_room_list(preserve_selection=True)
@@ -1592,16 +1690,14 @@ class LichtberechnungWindow(forms.WPFWindow):
         if self.active_room_vm and self.active_room_vm in selected_rooms:
             self.active_room_vm.target_lux = settings.target_illuminance
             self.active_room_vm.custom_settings = settings
-            if hasattr(self, "CboMainCategory") and self.CboMainCategory and self.CboMainCategory.SelectedIndex >= 0:
-                self.active_room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-            if hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedIndex >= 0:
-                self.active_room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
+            self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
 
         self.PbCalculation.Visibility = Visibility.Visible
         self.PbCalculation.Value = 0
 
         total = len(selected_rooms)
         calculated_count = 0
+        skipped_no_type = []
         for idx, room_vm in enumerate(selected_rooms):
             if room_vm.is_deactivated:
                 continue
@@ -1621,16 +1717,11 @@ class LichtberechnungWindow(forms.WPFWindow):
                 for lum in room_vm.luminaires:
                     lum.is_disabled = self.is_type_disabled(lum.family_name, lum.type_name)
 
-            # Room specific settings
-            r_settings = getattr(room_vm, "custom_settings", None)
-            target_lux = settings.target_illuminance if (room_vm == self.active_room_vm) else (r_settings.target_illuminance if r_settings else room_vm.target_lux)
-            target_src = settings.target_source if (room_vm == self.active_room_vm) else (r_settings.target_source if r_settings else room_vm.target_source)
-
-            base_settings = settings if (room_vm == self.active_room_vm or not r_settings) else r_settings
-            room_settings = base_settings.clone(
-                target_illuminance=target_lux,
-                target_source=target_src
-            )
+            # Room specific settings (Raumtyp-Anforderungen je Raum, nicht die des aktiven Raums)
+            room_settings = self.build_settings_for_room(room_vm, settings)
+            if room_settings is None:
+                skipped_no_type.append(u"{} {}".format(room_vm.Number, room_vm.Name).strip())
+                continue
 
             def _calc_progress(sub_pct, msg):
                 try:
@@ -1661,11 +1752,6 @@ class LichtberechnungWindow(forms.WPFWindow):
                 room_vm.custom_settings = room_settings
                 room_vm.target_lux = room_settings.target_illuminance
                 room_vm.target_source = room_settings.target_source
-                if room_vm == self.active_room_vm:
-                    if hasattr(self, "CboMainCategory") and self.CboMainCategory and self.CboMainCategory.SelectedIndex >= 0:
-                        room_vm.saved_category_idx = self.CboMainCategory.SelectedIndex
-                    if hasattr(self, "CboSubCategory") and self.CboSubCategory and self.CboSubCategory.SelectedIndex >= 0:
-                        room_vm.saved_subcategory_idx = self.CboSubCategory.SelectedIndex
 
                 self.calculation_results[room_vm.Id] = result
                 calculated_count += 1
@@ -1676,6 +1762,13 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.PbCalculation.Value = 100
         self.PbCalculation.Visibility = Visibility.Collapsed
         self.TxtStatus.Text = u"Berechnung abgeschlossen für {} Raum/Räume.".format(calculated_count)
+        if skipped_no_type:
+            self.TxtStatus.Text += u" {} Raum/Räume ohne Raumtyp übersprungen.".format(len(skipped_no_type))
+            forms.alert(
+                u"Folgende Räume wurden nicht berechnet, weil kein Raumtyp zugeordnet ist:\n\n{}\n\n"
+                u"Bitte Raum auswählen, Kategorie und Raumtyp wählen und 'Übernehmen' klicken.".format(
+                    u"\n".join(skipped_no_type[:30]) + (u"\n..." if len(skipped_no_type) > 30 else u"")),
+                title="Raumtyp fehlt")
 
         # Update Multi-Room Grid according to active export scope
         self.refresh_multi_room_grid()

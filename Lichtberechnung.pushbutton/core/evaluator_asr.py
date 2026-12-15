@@ -11,6 +11,7 @@ from .config import (DEFAULT_ASR_TABLE_ROW, NORM_REQUIREMENTS_ASR,
                      ASR_REFERENCE_PLANES)
 from .evaluator_common import evaluate_secondary_area
 from .evaluator_ev import calculate_ev_4directions
+from .room_types import norm_row_label
 
 
 def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, settings,
@@ -26,6 +27,7 @@ def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, setti
 
     norm_row_key = getattr(settings, "norm_table_row", DEFAULT_ASR_TABLE_ROW) if settings else DEFAULT_ASR_TABLE_ROW
     table_row = NORM_REQUIREMENTS_ASR.get(norm_row_key, NORM_REQUIREMENTS_ASR.get(DEFAULT_ASR_TABLE_ROW, {}))
+    row_label = norm_row_label(norm_row_key, "ASR_A3.4")
     target_em_task = getattr(settings, "target_illuminance", table_row.get("target_em", 500.0))
     is_partial = getattr(settings, "is_partial_area_lighting", False)
     if is_partial:
@@ -42,7 +44,7 @@ def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, setti
         task_res = EvaluationAreaResult(
             key="task",
             name=u"Bereich des Arbeitsplatzes",
-            norm_ref="ASR A3.4 6.2 Abs. 3 & Anhang 3 ({})".format(norm_row_key),
+            norm_ref=u"ASR A3.4 6.2 Abs. 3 & Anhang 3 ({})".format(row_label),
             height=settings.calc_height,
             em=em_t, emin=emin_t, emax=emax_t, u0=u0_t,
             target_em=target_em_task, target_u0=target_u0_task,
@@ -52,7 +54,7 @@ def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, setti
         task_res = EvaluationAreaResult(
             key="task",
             name=u"Bereich des Arbeitsplatzes",
-            norm_ref="ASR A3.4 6.2 Abs. 3 & Anhang 3 ({})".format(norm_row_key),
+            norm_ref=u"ASR A3.4 6.2 Abs. 3 & Anhang 3 ({})".format(row_label),
             height=settings.calc_height,
             em=result.em, emin=result.emin, emax=result.emax, u0=result.u0,
             target_em=target_em_task, target_u0=target_u0_task,

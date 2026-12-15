@@ -437,7 +437,7 @@ class CalculationSettings(object):
     def __init__(self, calc_height=None, grid_spacing=DEFAULT_GRID_SPACING,
                  maintenance_factor=DEFAULT_MAINTENANCE_FACTOR,
                  rho_ceiling=DEFAULT_RHO_CEILING, rho_walls=DEFAULT_RHO_WALLS, rho_floor=DEFAULT_RHO_FLOOR,
-                 target_illuminance=DEFAULT_TARGET_ILLUMINANCE,
+                 target_illuminance=None,
                  target_source="Room Type Preset",
                  room_type="Büro",
                  wall_zone_offset=None,
@@ -465,7 +465,8 @@ class CalculationSettings(object):
                  target_em_cylindrical=None,
                  compare_profiles=False,
                  is_partial_area_lighting=False,
-                 target_ev=None):
+                 target_ev=None,
+                 requirements_verified=True):
         self.normative_profile = str(normative_profile or DEFAULT_NORMATIVE_PROFILE)
         self.work_posture = str(work_posture or DEFAULT_WORK_POSTURE).lower()
         plane_info = ASR_REFERENCE_PLANES.get(self.work_posture, ASR_REFERENCE_PLANES["sitting"])
@@ -492,10 +493,11 @@ class CalculationSettings(object):
             table_row = NORM_REQUIREMENTS_EN.get(self.norm_table_row, NORM_REQUIREMENTS_EN.get(DEFAULT_NORM_TABLE_ROW, {}))
             self.target_ev = float(target_ev if target_ev is not None else 0.0)
 
-        if target_illuminance is not None and target_illuminance != DEFAULT_TARGET_ILLUMINANCE:
+        # Ein ausdrücklich angegebener Sollwert hat Vorrang vor dem Tabellenwert
+        if target_illuminance is not None:
             self.target_illuminance = float(target_illuminance)
         else:
-            self.target_illuminance = float(table_row.get("target_em", DEFAULT_TARGET_ILLUMINANCE))
+            self.target_illuminance = float(table_row.get("target_em") or DEFAULT_TARGET_ILLUMINANCE)
 
         if target_u0 is not None:
             self.target_u0 = float(target_u0)
@@ -515,6 +517,8 @@ class CalculationSettings(object):
         self.mf_assumptions = str(mf_assumptions)
         self.compare_profiles = bool(compare_profiles)
         self.is_partial_area_lighting = bool(is_partial_area_lighting)
+        # False: Anforderungswerte des Raumtyps sind Vorschlagswerte (nicht gegen Normtext geprüft)
+        self.requirements_verified = bool(requirements_verified)
 
         self.grid_profile = grid_profile or GridProfile(
             norm_version=self.normative_profile,
@@ -567,7 +571,9 @@ class CalculationSettings(object):
             "is_partial_area_lighting": self.is_partial_area_lighting,
             "task_area_geometry": self.task_area_geometry,
             "surrounding_area_geometry": self.surrounding_area_geometry,
-            "background_area_geometry": self.background_area_geometry
+            "background_area_geometry": self.background_area_geometry,
+            "requirements_verified": self.requirements_verified,
+            "grid_custom_spacing": getattr(self.grid_profile, "custom_spacing", None) if self.grid_profile else None
         }
 
     @classmethod
@@ -613,8 +619,14 @@ class CalculationSettings(object):
             target_em_cylindrical=data.get("target_em_cylindrical"),
             compare_profiles=data.get("compare_profiles", False),
             is_partial_area_lighting=data.get("is_partial_area_lighting", False),
-            target_ev=data.get("target_ev")
+            target_ev=data.get("target_ev"),
+            requirements_verified=data.get("requirements_verified", True)
         )
+
+        # Rasterweite: fest (Zahl) oder automatisch nach EN 12464-1 (None)
+        if "grid_custom_spacing" in data and obj.grid_profile is not None:
+            cs = data.get("grid_custom_spacing")
+            obj.grid_profile.custom_spacing = float(cs) if cs is not None else None
 
         # Explicitly restore exact numerical targets and flags if present in data
         if "target_illuminance" in data and data["target_illuminance"] is not None:

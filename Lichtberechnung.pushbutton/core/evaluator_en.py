@@ -10,6 +10,7 @@ from .grid import (generate_surrounding_area_points,
 from .config import (DEFAULT_NORM_TABLE_ROW, NORM_REQUIREMENTS_EN)
 from .evaluator_common import evaluate_secondary_area
 from .evaluator_ev import calculate_ev_4directions
+from .room_types import norm_row_label
 
 
 def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settings,
@@ -26,6 +27,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
 
     norm_row_key = getattr(settings, "norm_table_row", DEFAULT_NORM_TABLE_ROW) if settings else DEFAULT_NORM_TABLE_ROW
     table_row = NORM_REQUIREMENTS_EN.get(norm_row_key, NORM_REQUIREMENTS_EN.get(DEFAULT_NORM_TABLE_ROW, {}))
+    row_label = norm_row_label(norm_row_key)
     target_em_task = getattr(settings, "target_illuminance", table_row.get("target_em", 500.0))
     target_u0_task = getattr(settings, "target_u0", table_row.get("target_u0", 0.60))
     target_em_wall = getattr(settings, "target_em_wall", table_row.get("target_em_wall", 150.0))
@@ -41,7 +43,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
         result.evaluation_areas["task"] = EvaluationAreaResult(
             key="task",
             name=u"Aufgaben-/Tätigkeitsbereich",
-            norm_ref="EN 12464-1:2021 5.3.3 (Tab. {})".format(norm_row_key),
+            norm_ref=u"EN 12464-1:2021 5.3.3 ({})".format(row_label),
             height=settings.calc_height,
             em=em_t, emin=emin_t, emax=emax_t, u0=u0_t,
             target_em=target_em_task, target_u0=target_u0_task,
@@ -52,7 +54,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
         result.evaluation_areas["task"] = EvaluationAreaResult(
             key="task",
             name=u"Aufgaben-/Tätigkeitsbereich",
-            norm_ref="EN 12464-1:2021 5.3.3 (Tab. {})".format(norm_row_key),
+            norm_ref=u"EN 12464-1:2021 5.3.3 ({})".format(row_label),
             height=settings.calc_height,
             em=result.em, emin=result.emin, emax=result.emax, u0=result.u0,
             target_em=target_em_task, target_u0=target_u0_task,
@@ -162,7 +164,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
     result.evaluation_areas["ceiling"] = EvaluationAreaResult(
         key="ceiling",
         name=u"Decke",
-        norm_ref="EN 12464-1:2021 5.3.6 (Tab. {})".format(norm_row_key),
+        norm_ref=u"EN 12464-1:2021 5.3.6 ({})".format(row_label),
         height=r_height,
         em=em_c, emin=emin_c, emax=emax_c, u0=u0_c,
         target_em=target_em_ceiling, target_u0=0.10,
@@ -178,7 +180,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
     result.evaluation_areas["walls"] = EvaluationAreaResult(
         key="walls",
         name=u"Wände",
-        norm_ref="EN 12464-1:2021 5.3.6 (Tab. {})".format(norm_row_key),
+        norm_ref=u"EN 12464-1:2021 5.3.6 ({})".format(row_label),
         height=None,
         em=em_w, emin=emin_w, emax=emax_w, u0=u0_w,
         target_em=target_em_wall, target_u0=0.10,
@@ -203,7 +205,7 @@ def evaluate_normative_areas_en(result, room_geometry, active_luminaires, settin
     result.evaluation_areas["cylindrical"] = EvaluationAreaResult(
         key="cylindrical",
         name=u"Zylindrische Beleuchtungsstärke (Em,z)",
-        norm_ref="EN 12464-1:2021 5.6.2 (Tab. {})".format(norm_row_key),
+        norm_ref=u"EN 12464-1:2021 5.6.2 ({})".format(row_label),
         height=z_z,
         em=em_z_val, emin=ev_data_en.get("ev_min", 0.0), emax=ev_data_en.get("ev_max", 0.0),
         u0=(ev_data_en.get("ev_min", 0.0) / em_z_val) if em_z_val > 1e-6 else 0.0,

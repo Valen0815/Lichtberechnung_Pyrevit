@@ -6,7 +6,7 @@ Preserves exact layout, styling, and DIN EN 12464-1 / ASR documentation standard
 """
 
 NORM_AREAS_TABLE_TEMPLATE = u"""
-    <div class="section-title">Normative Bewertungsbereiche ({norm_std} 5.3.3 bis 5.3.6, Tabellenzeile {ref}: {name})</div>
+    <div class="section-title">Normative Bewertungsbereiche ({norm_std} 5.3.3 bis 5.3.6, {ref}: {name})</div>
     <table>
         <thead>
             <tr>

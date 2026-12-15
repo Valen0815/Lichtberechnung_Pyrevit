@@ -1,0 +1,362 @@
+# -*- coding: utf-8 -*-
+"""
+tests/test_script_room_settings.py
+Phase 2.4 (PLAN.md): Mehrfachberechnung mit Einstellungen je Raum.
+
+script.py wird mit Ersatzmodulen für System (WPF) und pyrevit geladen; das Fenster
+wird ohne XAML erzeugt, Steuerelemente sind einfache Platzhalter. Geprüft wird die
+Logik, mit der "Alle berechnen" jedem Raum seinen Raumtyp und seine Anforderungen
+zuordnet, statt die Einstellungen des gerade geöffneten Raums zu übernehmen.
+"""
+
+import os
+import sys
+import types
+import unittest
+import importlib.util
+
+try:
+    from unittest import mock
+except ImportError:  # pragma: no cover
+    mock = None
+
+cur_dir = os.path.dirname(os.path.abspath(__file__))
+parent_dir = os.path.dirname(cur_dir)
+SCRIPT_PATH = os.path.join(parent_dir, "script.py")
+
+OFFICE = u"Schreiben, Lesen, Datenverarbeitung (Standard-Büro)"
+CORRIDOR = u"Verkehrsflächen und Flure"
+WC = u"Garderoben, Waschräume & Toiletten/WC"
+CLASSROOM = u"Unterrichtsräume (Grund- u. weiterführende Schulen)"
+STORAGE = u"Vorrats- und Lagerräume"
+
+
+# ------------------------------------------------------------------------------
+# Ersatzmodule
+# ------------------------------------------------------------------------------
+
+class _ObservableList(list):
+    def Add(self, item):
+        self.append(item)
+
+    @property
+    def Count(self):
+        return len(self)
+
+
+class _ObservableCollectionFactory(object):
+    def __getitem__(self, _type):
+        return _ObservableList
+
+
+class _Named(object):
+    """Brushes.Red, Visibility.Visible, ... liefern einfach ihren Namen."""
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return name
+
+
+class _Control(object):
+    """Platzhalter für TextBox, ComboBox, CheckBox, ProgressBar usw."""
+    def __init__(self):
+        self.Text = u""
+        self.IsChecked = None
+        self.ItemsSource = None
+        self.SelectedItem = None
+        self._index = -1
+        self.Value = 0
+        self.Visibility = None
+
+    @property
+    def SelectedIndex(self):
+        return self._index
+
+    @SelectedIndex.setter
+    def SelectedIndex(self, idx):
+        self._index = idx
+        items = list(self.ItemsSource or [])
+        self.SelectedItem = items[idx] if 0 <= idx < len(items) else None
+
+
+def _stub_modules(alerts):
+    system = types.ModuleType("System")
+    system.Object = object
+    collections = types.ModuleType("System.Collections")
+    object_model = types.ModuleType("System.Collections.ObjectModel")
+    object_model.ObservableCollection = _ObservableCollectionFactory()
+    windows = types.ModuleType("System.Windows")
+    windows.Visibility = _Named()
+    media = types.ModuleType("System.Windows.Media")
+    media.Brushes = _Named()
+    media.Color = _Named()
+    winforms = types.ModuleType("System.Windows.Forms")
+    winforms.Application = types.SimpleNamespace(DoEvents=lambda: None)
+    system.Collections = collections
+    collections.ObjectModel = object_model
+    system.Windows = windows
+    windows.Media = media
+    windows.Forms = winforms
+
+    pyrevit = types.ModuleType("pyrevit")
+    forms = types.ModuleType("pyrevit.forms")
+
+    class WPFWindow(object):
+        def __init__(self, *args, **kwargs):
+            pass
+
+    def alert(msg, *args, **kwargs):
+        alerts.append((msg, kwargs.get("title")))
+
+    forms.WPFWindow = WPFWindow
+    forms.alert = alert
+    pyrevit.forms = forms
+    pyrevit.revit = types.SimpleNamespace(doc=None)
+    pyrevit.DB = types.SimpleNamespace()
+    pyrevit.UI = types.SimpleNamespace()
+
+    return {
+        "System": system,
+        "System.Collections": collections,
+        "System.Collections.ObjectModel": object_model,
+        "System.Windows": windows,
+        "System.Windows.Media": media,
+        "System.Windows.Forms": winforms,
+        "pyrevit": pyrevit,
+        "pyrevit.forms": forms,
+    }
+
+
+ALERTS = []
+_patcher = None
+script = None
+
+
+def setUpModule():
+    global _patcher, script
+    if mock is None:  # pragma: no cover
+        raise unittest.SkipTest("unittest.mock nicht verfügbar")
+    # script.py entfernt beim Laden core.*, ui.*, revit_adapter.* aus sys.modules;
+    # patch.dict stellt den vorherigen Zustand für die übrigen Tests wieder her.
+    _patcher = mock.patch.dict(sys.modules, _stub_modules(ALERTS))
+    _patcher.start()
+    if parent_dir not in sys.path:
+        sys.path.insert(0, parent_dir)
+    spec = importlib.util.spec_from_file_location("lichtberechnung_script", SCRIPT_PATH)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+
+def tearDownModule():
+    if _patcher is not None:
+        _patcher.stop()
+
+
+def _make_window():
+    class _TestWindow(script.LichtberechnungWindow):
+        def __init__(self):
+            pass  # kein XAML, keine Revit-Daten
+
+        def __getattr__(self, name):
+            # Steuerelemente (TxtX, CboX, ...) werden bei Bedarf angelegt
+            if name[:1].isupper():
+                ctl = _Control()
+                object.__setattr__(self, name, ctl)
+                return ctl
+            raise AttributeError(name)
+
+        # Revit / Dateisystem / Darstellung ausblenden
+        def ensure_room_loaded(self, room_vm):
+            pass
+
+        def save_cache(self, force=False):
+            self.saved = True
+
+        def refresh_room_list(self, preserve_selection=True):
+            pass
+
+        def refresh_multi_room_grid(self):
+            pass
+
+        def display_result(self, result):
+            self.displayed = result
+
+        def is_type_disabled(self, fam, typ):
+            return False
+
+    w = _TestWindow()
+    w.doc = None
+    w.room_models = []
+    w.active_room_vm = None
+    w.calculation_results = {}
+    w.luminaire_catalog = []
+    w._is_dirty = False
+    w._suppress_category_event = False
+    w._loading_room_inputs = False
+    w.load_configurations()
+    w.CboNormProfile.SelectedIndex = 0      # DIN EN 12464-1
+    w.CboGridSpacing.SelectedIndex = 3      # 1,00 m (schnell)
+    w.CboPatchSize.SelectedIndex = 2        # 1,20 m (schnell)
+    w.TxtReflectances.Text = u"70 / 50 / 20"
+    return w
+
+
+def _select_type(w, type_name):
+    hit = script.find_type_by_name(w.room_type_catalog, None, type_name)
+    w.CboMainCategory.SelectedIndex = hit[0]
+    w.update_subcategories_for_main_category(apply_inputs=False)
+    w.CboSubCategory.SelectedIndex = hit[1]
+    w.apply_preset_to_inputs(w.CboSubCategory.SelectedItem)
+    return hit
+
+
+def _room(name, number, target_lux=500.0, source=u"Standard"):
+    vm = script.RoomViewModel(None, "id-" + number, name, number, 12.0, target_lux, source)
+    geo = script.RoomGeometry("id-" + number, name, number, 12.0, 2.8,
+                              [(0, 0), (4, 0), (4, 3), (0, 3)])
+    photo = script.LDTParser.create_synthetic_downlight(flux=2500.0)
+    lums = []
+    for i, x in enumerate((1.0, 3.0)):
+        lum = script.Luminaire("%s-L%d" % (number, i), "F", "T", x, 1.5, 2.8)
+        lum.set_photometry(photo)
+        lums.append(lum)
+    vm.geometry = geo
+    vm.luminaires = lums
+    vm.is_loaded = True
+    return vm
+
+
+class TestBuildSettingsForRoom(unittest.TestCase):
+
+    def setUp(self):
+        del ALERTS[:]
+        self.w = _make_window()
+        _select_type(self.w, OFFICE)
+        self.ui = self.w.get_current_settings()
+
+    def test_ui_shows_office_requirements(self):
+        self.assertEqual(self.ui.room_type, OFFICE)
+        self.assertAlmostEqual(self.ui.target_illuminance, 500.0)
+        self.assertEqual(self.ui.norm_table_row, "34.2")
+
+    def test_corridor_gets_its_own_requirements(self):
+        vm = _room(u"Flur", "1.01")
+        s = self.w.build_settings_for_room(vm, self.ui)
+        self.assertEqual(s.room_type, CORRIDOR)
+        self.assertAlmostEqual(s.target_illuminance, 100.0)
+        self.assertAlmostEqual(s.target_u0, 0.40)
+        self.assertEqual(s.norm_table_row, "VERK.FLUR")
+        self.assertAlmostEqual(s.calc_height, 0.0)
+        self.assertEqual(s.work_posture, "traffic")
+        self.assertFalse(s.requirements_verified)
+        # Methodenoptionen aus dem Fenster bleiben erhalten
+        self.assertAlmostEqual(s.target_patch_size, self.ui.target_patch_size)
+        self.assertEqual(s.indirect_method, self.ui.indirect_method)
+        # UI-Einstellungen des aktiven Raums nicht verändert
+        self.assertAlmostEqual(self.ui.target_illuminance, 500.0)
+        # Raumtyp wird am Raum gemerkt (Name, nicht nur Index)
+        self.assertEqual(vm.saved_subcategory_name, CORRIDOR)
+        self.assertFalse(vm.room_type_missing)
+
+    def test_legacy_default_type_replaced_by_name_match(self):
+        # ältere Projektdateien: jeder angeklickte Raum stand auf 'Unterrichtsräume' (0, 0)
+        vm = _room(u"WC Damen", "1.07")
+        vm.saved_category_idx, vm.saved_subcategory_idx = 0, 0
+        vm.custom_settings = script.CalculationSettings(target_illuminance=500.0, room_type=CLASSROOM)
+        s = self.w.build_settings_for_room(vm, self.ui)
+        self.assertEqual(s.room_type, WC)
+        self.assertAlmostEqual(s.target_illuminance, 200.0)
+        self.assertEqual(s.norm_table_row, "PAUSE.SANITAER")
+
+    def test_user_target_kept_for_same_room_type(self):
+        vm = _room(u"Büro", "2.05")
+        vm.custom_settings = script.CalculationSettings(
+            target_illuminance=750.0, target_u0=0.70, room_type=OFFICE, calc_height=0.80)
+        s = self.w.build_settings_for_room(vm, self.ui)
+        self.assertAlmostEqual(s.target_illuminance, 750.0)
+        self.assertAlmostEqual(s.target_u0, 0.70)
+        self.assertAlmostEqual(s.calc_height, 0.80)
+        self.assertEqual(s.norm_table_row, "34.2")
+
+    def test_stored_type_name_wins_over_room_name(self):
+        vm = _room(u"Büro", "0.12")
+        vm.saved_category_name = u"Lager- und Kühlräume"
+        vm.saved_subcategory_name = STORAGE
+        s = self.w.build_settings_for_room(vm, self.ui)
+        self.assertEqual(s.room_type, STORAGE)
+
+    def test_revit_parameter_target_kept(self):
+        vm = _room(u"Flur", "1.02", target_lux=150.0, source=u"Revit-Parameter 'Beleuchtungsstärke'")
+        s = self.w.build_settings_for_room(vm, self.ui)
+        self.assertEqual(s.room_type, CORRIDOR)
+        self.assertAlmostEqual(s.target_illuminance, 150.0)
+        self.assertTrue(s.target_source.startswith(u"Revit"))
+
+    def test_room_without_type_is_skipped(self):
+        vm = _room(u"Raum 7", "0.07")
+        self.assertIsNone(self.w.build_settings_for_room(vm, self.ui))
+        self.assertIsNone(vm.custom_settings)
+
+    def test_active_room_uses_ui_settings(self):
+        vm = _room(u"Raum 7", "0.07")
+        self.w.active_room_vm = vm
+        self.assertIs(self.w.build_settings_for_room(vm, self.ui), self.ui)
+        self.w.CboSubCategory.SelectedIndex = -1
+        self.assertIsNone(self.w.build_settings_for_room(vm, self.ui))
+
+    def test_asr_profile(self):
+        self.w.CboNormProfile.SelectedIndex = 1
+        _select_type(self.w, OFFICE)
+        ui = self.w.get_current_settings()
+        s = self.w.build_settings_for_room(_room(u"Flur", "1.03"), ui)
+        self.assertEqual(s.normative_profile, "ASR_A3.4")
+        self.assertEqual(s.norm_table_row, "1.1")
+
+    def test_corridor_preset_keeps_floor_level(self):
+        _select_type(self.w, CORRIDOR)
+        self.assertEqual(self.w.TxtCalcHeight.Text, "0.0")
+        self.assertEqual(self.w.CboWorkPosture.SelectedIndex, 2)
+        s = self.w.get_current_settings()
+        self.assertAlmostEqual(s.calc_height, 0.0)
+        self.assertEqual(s.norm_table_row, "VERK.FLUR")
+
+
+class TestCalculateAll(unittest.TestCase):
+
+    def test_each_room_evaluated_against_its_room_type(self):
+        del ALERTS[:]
+        w = _make_window()
+        office = _room(u"Büro", "2.01")
+        corridor = _room(u"Flur", "2.02")
+        unknown = _room(u"Raum 7", "2.07")
+        w.room_models = [office, corridor, unknown]
+        w.active_room_vm = office
+        _select_type(w, OFFICE)
+
+        w.OnCalculateClick(None, None, target_rooms=[office, corridor, unknown])
+
+        self.assertIn(office.Id, w.calculation_results)
+        self.assertIn(corridor.Id, w.calculation_results)
+        self.assertNotIn(unknown.Id, w.calculation_results)
+
+        r_office = w.calculation_results[office.Id]
+        r_corr = w.calculation_results[corridor.Id]
+        self.assertEqual(r_office.settings.room_type, OFFICE)
+        self.assertAlmostEqual(r_office.settings.target_illuminance, 500.0)
+        self.assertAlmostEqual(r_office.evaluation_areas["walls"].target_em, 150.0)
+        self.assertEqual(r_corr.settings.room_type, CORRIDOR)
+        self.assertAlmostEqual(r_corr.settings.target_illuminance, 100.0)
+        self.assertAlmostEqual(r_corr.evaluation_areas["walls"].target_em, 50.0)
+        self.assertTrue(any(u"Vorschlagswerte" in m for m in r_corr.warnings))
+
+        # Raumtyp am Raum gespeichert, Raum ohne Typ gemeldet
+        self.assertEqual(office.saved_subcategory_name, OFFICE)
+        self.assertEqual(corridor.saved_subcategory_name, CORRIDOR)
+        self.assertAlmostEqual(corridor.target_lux, 100.0)
+        self.assertTrue(any(t == "Raumtyp fehlt" and u"Raum 7" in m for m, t in ALERTS))
+        self.assertIn(u"ohne Raumtyp", w.TxtStatus.Text)
+        self.assertIs(w.displayed, office.result)
+
+
+if __name__ == "__main__":
+    unittest.main()

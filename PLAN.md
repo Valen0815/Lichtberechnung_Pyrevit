@@ -76,27 +76,40 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Phase 2 – Normanforderungen pro Raum korrekt
 
-- [ ] **2.1 Normtabellenzeile wird nie gesetzt**: `norm_table_row` wird vom UI
-  nicht befüllt, deshalb wird **jeder Raum gegen EN 12464-1 „Büro –
-  Schreiben/Lesen“ geprüft** (Wände 150 lx, Decke 100 lx, Ez 150 lx, UGR 19,
-  U0 0,60, Ra 80), auch Flure, WCs und Lager. Nur Em kommt aus dem Raumtyp.
-- [ ] **2.2 Anforderungstabelle erweitern**: In
-  `data/requirements_en_12464_1_2021.json` stehen nur die 6 Büro-Zeilen. Für
-  alle 69 Raumtypen in `config/room_types.json` die Zeile mit Em, U0, UGR_L, Ra
-  (und, wo gefordert, Wand/Decke/Ez) ergänzen und mit dem Raumtyp verknüpfen.
-  Die Werte gegen den Normtext prüfen (Fachfreigabe durch dich).
-- [ ] **2.3 Unbekannte Raumnamen**: Passt kein Raumtyp, wird still
-  „Unterrichtsraum 300 lx“ angenommen. → Raum als „Raumtyp fehlt“ markieren,
-  nicht stillschweigend rechnen.
-- [ ] **2.4 Mehrfachberechnung**: Räume ohne eigene Einstellungen übernehmen
-  Nutzebene, Wartungsfaktor, U0 und Reflexionsgrade des gerade geöffneten Raums
-  (nur das Em-Soll wird ersetzt). → Jeder Raum rechnet mit den Vorgaben seines
-  Raumtyps.
-- [ ] **2.5 Raumtyp-Zuordnung vereinheitlichen**: Heute gibt es zwei
-  Mechanismen (flache Liste in `room_types` beim Laden, `categories` bei der
-  Auswahl) mit unterschiedlichen Ergebnissen. → Ein Mechanismus mit
-  Schlüsselwort-Tabelle; optional einen Revit-Parameter „Raumtyp Licht“ lesen
-  und zurückschreiben.
+- [x] **2.1 Normtabellenzeile je Raumtyp**: Jeder Raumtyp in
+  `config/room_types.json` verweist auf seine EN-Zeile (`en_row`) und
+  ASR-Zeile (`asr_row`). Wand, Decke, Ez, U0, UGR und Ra kommen aus dieser
+  Zeile; Flure werden nicht mehr gegen die Büro-Zeile 34.2 geprüft.
+  Logik in `core/room_types.py`.
+- [x] **2.2 Anforderungstabelle erweitert**: 68 EN-Zeilen für alle 69
+  Raumtypen, ASR-Zeile „ALLG“ als Rückfall für Räume ohne ASR-Eintrag.
+  Die 6 Büro-Zeilen sind geprüft, die 62 neuen sind **Vorschlagswerte**
+  (`"verified": false`); Ergebnisse dieser Räume tragen einen Hinweis.
+  Zusätzlich behoben: Unter IronPython wurden die JSON-Tabellen nie geladen
+  (`open(..., encoding=)` gibt es in Python 2.7 nicht) → `io.open`.
+- [ ] **2.2a Fachfreigabe Normwerte** (Fachplaner): `PRUEFLISTE_NORMWERTE.md`
+  durchgehen, Werte in `data/requirements_en_12464_1_2021.json` korrigieren,
+  `"verified": true` setzen, Liste mit `python tools/pruefliste_normwerte.py`
+  neu erzeugen.
+- [x] **2.3 Unbekannte Raumnamen**: Passt kein Raumtyp, zeigt die Raumliste
+  „Raumtyp fehlt“; der Raum wird bei „Alle berechnen“ übersprungen und
+  gemeldet statt still als Unterrichtsraum gerechnet.
+- [x] **2.4 Mehrfachberechnung**: Jeder Raum rechnet mit Nutzebene,
+  Wartungsfaktor, Reflexionsgraden und Anforderungen seines Raumtyps.
+  Eigene Sollwerte bleiben erhalten, solange der Raumtyp gleich bleibt;
+  ein Sollwert aus dem Revit-Parameter hat Vorrang. Methodenoptionen
+  (Raster, Indirektanteil) gelten für alle Räume. Test:
+  `tests/test_script_room_settings.py`.
+- [x] **2.5 Raumtyp-Zuordnung vereinheitlicht**: Ein Mechanismus mit
+  Schlüsselwörtern je Raumtyp (längster Treffer gewinnt). Der Raumtyp wird
+  mit Namen gespeichert, nicht nur als Listenindex. Ältere Projektdateien,
+  in denen jeder angeklickte Raum auf „Unterrichtsräume“ stand, werden über
+  den Raumnamen korrigiert.
+- [ ] **2.6 Profilvergleich EN/ASR**: `compare_normative_profiles` in
+  `core/evaluator_common.py` vergleicht noch fest gegen EN 34.2 / ASR 4.2
+  (Büro). → Zeilen aus dem Raumtyp verwenden.
+- [ ] **2.7 Raumtyp als Revit-Parameter** (optional): „Raumtyp Licht“ lesen
+  und zurückschreiben, damit die Zuordnung im Modell sichtbar ist.
 
 ## Phase 3 – Bedienung schnell und einfach
 
@@ -150,7 +163,7 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 ## Reihenfolge
 
 1. **Phase 1.1 + 1.2 + 1.4 + 1.5**: klein, testbar ohne Revit, größter Effekt.
-2. **Phase 2.1 – 2.4**: richtige Anforderungen pro Raum.
+2. **Phase 2.1 – 2.5**: richtige Anforderungen pro Raum (erledigt, Freigabe 2.2a offen).
 3. **1.3 + 1.6**: braucht Testmodell bzw. DIALux-Referenzwerte von dir.
 4. **Phase 3**: Bedienung.
 5. **Phase 4/5**: Teambetrieb, Bericht.
