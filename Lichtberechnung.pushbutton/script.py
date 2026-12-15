@@ -51,7 +51,10 @@ from core.report import (
 from core.report import clean_source_label
 from core.ldt_library import LdtLibrary, load_tool_settings
 from core.result_parameters import parameter_assignments, has_result
-from core.storage import get_project_storage_info, load_project_cache, save_project_cache, compute_room_fingerprint
+from core.storage import (
+    get_project_storage_info, load_project_cache, save_project_cache, compute_room_fingerprint,
+    make_cache_base, remember_room_states, disk_room_stamps,
+)
 from core.room_types import (
     find_room_type, find_type_by_name, apply_room_type, settings_for_room_type,
     room_type_requirements, norm_row_label, work_posture_for_height
@@ -168,6 +171,13 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.disabled_luminaire_types = set(dis_types or [])
         self.type_datasheet_mapping = ds_map or {}
         self.cover_3d_view_info = cover_view or {}
+        # Stand beim Laden merken: beim Speichern wird mit der Datei zusammengeführt (PLAN.md 4.2)
+        from_project_file = bool(target_file) and os.path.exists(target_file) and loaded and not need_mig
+        self._cache_base = make_cache_base(
+            {"type_ldt_mapping": ldt_map, "type_flux_mapping": flux_map, "type_datasheet_mapping": ds_map},
+            dis_types, cover_view, rooms_cache.keys() if from_project_file else [])
+        self._cache_base["track_rooms"] = from_project_file
+        self._cache_base["disk_room_stamps"] = disk_room_stamps(rooms_cache) if from_project_file else {}
         # Ältere Projektdateien: absolute Pfade -> Dateien in den Projektordner, relativ speichern
         lib = getattr(self, "ldt_library", None)
         if lib is not None:
@@ -212,6 +222,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             proj_name = getattr(self, "project_name", "Revit Modell")
 
             valid_ids = [r.Id for r in self.room_models] if self.room_models else None
+            merge_report = {}
             self.calculation_cache = save_project_cache(
                 cache_file_path=target_file,
                 project_name=proj_name,
@@ -223,13 +234,41 @@ class LichtberechnungWindow(forms.WPFWindow):
                 disabled_luminaire_types=self.disabled_luminaire_types,
                 type_datasheet_mapping=self.type_datasheet_mapping,
                 cover_3d_view=self.cover_3d_view_info,
-                valid_room_ids=valid_ids
+                valid_room_ids=valid_ids,
+                base=getattr(self, "_cache_base", None),
+                merge_report=merge_report,
             )
             self._is_dirty = False
+            self._apply_merge_report(merge_report)
         except Exception as ex:
             log_error(u"Fehler in save_cache: {}".format(ex), exc=ex)
             if hasattr(self, "TxtStatus") and self.TxtStatus:
                 self.TxtStatus.Text = u"Fehler beim Speichern der Projektdaten: {}".format(ex)
+
+    def _apply_merge_report(self, report):
+        """Takes over what others saved in the meantime (mappings) and reports updated rooms."""
+        if not report or report.get("base") is None:
+            return
+        data = report.get("data") or {}
+        self._cache_base = report["base"]
+        self.type_ldt_mapping = dict(data.get("type_ldt_mapping") or {})
+        self.type_flux_mapping = dict(data.get("type_flux_mapping") or {})
+        self.type_datasheet_mapping = dict(data.get("type_datasheet_mapping") or {})
+        self.disabled_luminaire_types = set(data.get("disabled_luminaire_types") or [])
+        self.cover_3d_view_info = dict(data.get("cover_3d_view") or {})
+        others = report.get("rooms_from_others") or []
+        if others:
+            names = []
+            by_id = dict((r.Id, r) for r in (self.room_models or []))
+            for r_id in others[:5]:
+                vm = by_id.get(r_id)
+                names.append(self._room_label(vm) if vm is not None else r_id)
+            more = u" …" if len(others) > 5 else u""
+            msg = (u"{} Raum/Räume wurden inzwischen von anderen gespeichert ({}{}). "
+                   u"'Modell neu einlesen' zeigt deren Stand.").format(len(others), u", ".join(names), more)
+            log_info(msg)
+            if hasattr(self, "TxtStatus") and self.TxtStatus:
+                self.TxtStatus.Text = msg
 
     def load_3d_views(self):
         """Populates CboCover3DView with non-template 3D views from the Revit document."""
@@ -775,6 +814,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             except Exception:
                 pass
 
+        remember_room_states(getattr(self, "_cache_base", None), self.room_models)
         self.refresh_room_list()
 
         # Populate Multi-Room Overview based on export scope
@@ -2614,6 +2654,9 @@ class LichtberechnungWindow(forms.WPFWindow):
         """Re-scans all MEP spaces and fixtures fresh from the Revit model."""
         try:
             self.TxtStatus.Text = u"Lese MEP-Räume und Leuchten neu ein..."
+            # Eigene Änderungen speichern und den Stand der anderen aus der Projektdatei übernehmen
+            self.save_cache(force=False)
+            self.load_cache()
             self.all_fixtures_elements = None
             self.cached_fixture_tuples = None
             self.load_rooms_fast()

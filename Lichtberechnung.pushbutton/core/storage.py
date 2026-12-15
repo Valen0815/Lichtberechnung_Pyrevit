@@ -369,13 +369,199 @@ def serialize_room_vm(vm):
     return s_id, room_entry
 
 
+# ------------------------------------------------------------------------------
+# Zusammenführen beim Speichern (PLAN.md 4.2, Zentralmodell mit mehreren Personen)
+#
+# Die Projektdatei liegt neben der Zentraldatei und wird von allen Personen
+# geschrieben. Früher überschrieb jedes Speichern die ganze Datei mit dem eigenen
+# Stand; Ergebnisse, die eine Kollegin inzwischen gespeichert hatte, gingen verloren.
+#
+# Jetzt (3-Wege-Vergleich): Beim Laden wird der Stand gemerkt ("base"). Beim
+# Speichern wird die Datei neu gelesen; pro Raum und pro Zuordnung gilt:
+# selbst geändert -> eigener Stand, sonst der Stand in der Datei.
+# ------------------------------------------------------------------------------
+
+MAPPING_KEYS = ("type_ldt_mapping", "type_flux_mapping", "type_datasheet_mapping")
+
+
+def _settings_dict(settings):
+    if settings is None:
+        return None
+    try:
+        return settings.to_dict()
+    except Exception:
+        return None
+
+
+def room_state_key(vm):
+    """
+    Short key of what a person can change on a room: deactivation, target,
+    room type, settings and the time of the last calculation. Equal keys mean
+    "not changed in this session".
+    """
+    result = getattr(vm, "result", None)
+    settings = getattr(vm, "custom_settings", None) or getattr(result, "settings", None)
+    if result is not None:
+        ts = getattr(result, "timestamp", None)
+    else:
+        ts = (getattr(vm, "cached_summary", None) or {}).get("timestamp")
+    target = getattr(vm, "target_lux", None)
+    try:
+        target = round(float(target), 3)
+    except (TypeError, ValueError):
+        pass
+    state = [
+        bool(getattr(vm, "is_deactivated", False)),
+        target,
+        getattr(vm, "saved_subcategory_name", None),
+        _settings_dict(settings),
+        ts or None,
+    ]
+    return json.dumps(state, sort_keys=True, default=str)
+
+
+def make_cache_base(mappings, disabled_types, cover_view, room_ids):
+    """Snapshot of the project file as loaded (mappings, list, cover view, room ids)."""
+    base = {"room_keys": {}, "room_ids": set(str(r) for r in (room_ids or []))}
+    for key in MAPPING_KEYS:
+        base[key] = dict((mappings or {}).get(key) or {})
+    base["disabled_luminaire_types"] = sorted(disabled_types or [])
+    base["cover_3d_view"] = dict(cover_view or {})
+    return base
+
+
+def remember_room_states(base, room_models):
+    """
+    Stores the state key of each room (call right after loading the rooms).
+    Not for rooms taken over from another file (track_rooms False): they are
+    written completely at the next save.
+    """
+    if base is None or not base.get("track_rooms", True):
+        return
+    for vm in room_models or []:
+        base["room_keys"][str(vm.Id)] = room_state_key(vm)
+        base["room_ids"].add(str(vm.Id))
+
+
+def merge_mapping(base, ours, disk):
+    """Per key: own change wins (incl. removal), otherwise the file."""
+    base, ours, disk = base or {}, ours or {}, disk or {}
+    merged = dict(disk)
+    for key in set(base) | set(ours):
+        if ours.get(key) != base.get(key):
+            if key in ours:
+                merged[key] = ours[key]
+            else:
+                merged.pop(key, None)
+    return merged
+
+
+def merge_list(base, ours, disk):
+    base, ours, disk = set(base or []), set(ours or []), set(disk or [])
+    return sorted((disk | (ours - base)) - (base - ours))
+
+
+def read_cache_file(cache_file_path):
+    if not cache_file_path or not os.path.exists(cache_file_path):
+        return {}
+    try:
+        with codecs.open(cache_file_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception as ex:
+        log_info(u"Projektdatei zum Zusammenführen nicht lesbar: {}".format(ex))
+        return {}
+
+
+def _merge_into(cache_data, base, room_models, disk, valid_room_ids):
+    """Fills cache_data (own state) merged with disk. Returns (report, next_base)."""
+    report = {"rooms_written": 0, "rooms_from_others": [], "rooms_removed": 0}
+    disk_rooms = disk.get("rooms") if isinstance(disk.get("rooms"), dict) else {}
+
+    for key in MAPPING_KEYS:
+        cache_data[key] = merge_mapping(base.get(key), cache_data.get(key), disk.get(key))
+    cache_data["disabled_luminaire_types"] = merge_list(
+        base.get("disabled_luminaire_types"), cache_data.get("disabled_luminaire_types"),
+        disk.get("disabled_luminaire_types"))
+    if cache_data.get("cover_3d_view") == base.get("cover_3d_view") and "cover_3d_view" in disk:
+        cache_data["cover_3d_view"] = dict(disk.get("cover_3d_view") or {})
+
+    rooms = {}
+    for r_id, r_data in disk_rooms.items():
+        if isinstance(r_data, dict):
+            entry = dict(r_data)
+            entry.pop("cached_summary", None)
+            rooms[str(r_id)] = entry
+
+    next_keys = dict(base.get("room_keys") or {})
+    current_ids = set()
+    for vm in room_models:
+        s_id = str(vm.Id)
+        current_ids.add(s_id)
+        key = room_state_key(vm)
+        base_key = base["room_keys"].get(s_id)
+        if base_key is not None and key == base_key:
+            # Nicht selbst geändert: Stand der Datei behalten (ggf. von anderen aktualisiert)
+            stamps = base.get("disk_room_stamps")
+            if stamps is not None and s_id in disk_rooms and stamps.get(s_id) != _room_stamp(disk_rooms[s_id]):
+                report["rooms_from_others"].append(s_id)
+            continue
+        _, entry = serialize_room_vm(vm)
+        prev = rooms.get(s_id, {})
+        prev.update(entry)
+        rooms[s_id] = prev
+        next_keys[s_id] = key
+        report["rooms_written"] += 1
+
+    # Gelöschte Räume entfernen: nur Räume, die man selbst kannte und die nicht mehr
+    # im Modell sind. Neue Räume anderer (noch nicht synchronisiert) bleiben erhalten.
+    if valid_room_ids is not None:
+        current_ids |= set(str(r) for r in valid_room_ids)
+    known = set(base.get("room_ids") or set())
+    for r_id in list(rooms.keys()):
+        if r_id in known and r_id not in current_ids:
+            rooms.pop(r_id, None)
+            next_keys.pop(r_id, None)
+            report["rooms_removed"] += 1
+            log_info(u"Verwaisten Raum ID {} aus Cache bereinigt.".format(r_id))
+
+    cache_data["rooms"] = rooms
+    next_base = make_cache_base(
+        dict((k, cache_data[k]) for k in MAPPING_KEYS),
+        cache_data["disabled_luminaire_types"], cache_data["cover_3d_view"],
+        current_ids | (known & set(rooms)))
+    next_base["room_keys"] = next_keys
+    next_base["disk_room_stamps"] = dict((r_id, _room_stamp(e)) for r_id, e in rooms.items())
+    return report, next_base
+
+
+def _room_stamp(entry):
+    """Changes whenever a room entry in the file was rewritten with new content."""
+    if not isinstance(entry, dict):
+        return None
+    res = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    return json.dumps([entry.get("timestamp") or res.get("timestamp"), entry.get("custom_settings"),
+                       entry.get("saved_subcategory_name"), entry.get("is_deactivated"),
+                       entry.get("target_lux")], sort_keys=True, default=str)
+
+
+def disk_room_stamps(rooms_cache):
+    return dict((str(r_id), _room_stamp(e)) for r_id, e in (rooms_cache or {}).items())
+
+
 def save_project_cache(cache_file_path, project_name, doc_path, type_ldt_mapping, type_flux_mapping,
                        room_models, existing_cache=None, disabled_luminaire_types=None,
-                       type_datasheet_mapping=None, cover_3d_view=None, valid_room_ids=None):
+                       type_datasheet_mapping=None, cover_3d_view=None, valid_room_ids=None,
+                       base=None, merge_report=None):
     """
     Persists room calculation results, custom settings, type-to-LDT mappings, datasheets, and cover 3D view.
     Writes locally to %TEMP% first, then uses fast binary transfer to target path to eliminate network share latency.
     Returns the new rooms cache dictionary.
+
+    base (make_cache_base/remember_room_states): the file is read again and merged,
+    so that changes saved by other people in the meantime are kept (PLAN.md 4.2).
+    merge_report (dict) receives "data", "base" (snapshot for the next save),
+    "rooms_written", "rooms_from_others" and "rooms_removed".
     """
     if not cache_file_path:
         return {}
@@ -406,30 +592,47 @@ def save_project_cache(cache_file_path, project_name, doc_path, type_ldt_mapping
         "rooms": {}
     }
 
-    # Preserve any already cached rooms from disk (clean copy, remove any circular refs)
-    if isinstance(existing_cache, dict):
-        for r_id, r_data in existing_cache.items():
-            if isinstance(r_data, dict):
-                clean_entry = dict(r_data)
-                clean_entry.pop("cached_summary", None)
-                cache_data["rooms"][str(r_id)] = clean_entry
+    disk = read_cache_file(cache_file_path) if base is not None else {}
+    if base is not None and disk:
+        report, next_base = _merge_into(cache_data, base, room_models, disk, valid_room_ids)
+    else:
+        # Keine Datei zum Zusammenführen (erstes Speichern, Übernahme aus alter Datei):
+        # eigener Stand vollständig.
+        # Preserve any already cached rooms from disk (clean copy, remove any circular refs)
+        if isinstance(existing_cache, dict):
+            for r_id, r_data in existing_cache.items():
+                if isinstance(r_data, dict):
+                    clean_entry = dict(r_data)
+                    clean_entry.pop("cached_summary", None)
+                    cache_data["rooms"][str(r_id)] = clean_entry
 
-    # Update with room models
-    for vm in room_models:
-        s_id, room_entry = serialize_room_vm(vm)
-        prev = cache_data["rooms"].get(s_id, {})
-        prev.pop("cached_summary", None)
-        prev.update(room_entry)
-        cache_data["rooms"][s_id] = prev
+        # Update with room models
+        for vm in room_models:
+            s_id, room_entry = serialize_room_vm(vm)
+            prev = cache_data["rooms"].get(s_id, {})
+            prev.pop("cached_summary", None)
+            prev.update(room_entry)
+            cache_data["rooms"][s_id] = prev
 
-
-    # Item 18: Purge orphaned rooms that no longer exist in the model
-    if valid_room_ids is not None:
-        valid_set = set(str(rid) for rid in valid_room_ids)
-        for r_id in list(cache_data["rooms"].keys()):
-            if r_id not in valid_set:
-                cache_data["rooms"].pop(r_id, None)
-                log_info(u"Verwaisten Raum ID {} aus Cache bereinigt.".format(r_id))
+        # Item 18: Purge orphaned rooms that no longer exist in the model
+        if valid_room_ids is not None:
+            valid_set = set(str(rid) for rid in valid_room_ids)
+            for r_id in list(cache_data["rooms"].keys()):
+                if r_id not in valid_set:
+                    cache_data["rooms"].pop(r_id, None)
+                    log_info(u"Verwaisten Raum ID {} aus Cache bereinigt.".format(r_id))
+        report = {"rooms_written": len(room_models), "rooms_from_others": [], "rooms_removed": 0}
+        next_base = None
+        if base is not None:
+            next_base = make_cache_base(
+                dict((k, cache_data[k]) for k in MAPPING_KEYS), cache_data["disabled_luminaire_types"],
+                cache_data["cover_3d_view"], cache_data["rooms"].keys())
+            remember_room_states(next_base, room_models)
+            next_base["disk_room_stamps"] = disk_room_stamps(cache_data["rooms"])
+    if merge_report is not None:
+        merge_report.update(report)
+        merge_report["base"] = next_base
+        merge_report["data"] = cache_data
 
     # Write locally to fast temporary storage first to bypass network share latency
     import tempfile

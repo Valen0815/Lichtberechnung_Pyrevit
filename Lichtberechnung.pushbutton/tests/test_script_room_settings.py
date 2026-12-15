@@ -539,3 +539,28 @@ class TestWriteResultsToRevit(unittest.TestCase):
         self.assertEqual([e[0] for e in self.calls[0]], ["ELEM-4.02"])
         # stiller Modus: keine Meldung, wenn alles geschrieben wurde
         self.assertFalse(any(t == u"Ergebnisse in Revit schreiben" for _m, t in ALERTS))
+
+
+class TestMergeReport(unittest.TestCase):
+    """PLAN.md 4.2: Zusammengeführter Stand wird ins Fenster übernommen."""
+
+    def test_mappings_taken_over_and_rooms_of_others_reported(self):
+        w = _make_window()
+        office = _room(u"Büro", "5.01")
+        w.room_models = [office]
+        w.type_ldt_mapping = {}
+        w._apply_merge_report({
+            "base": {"room_keys": {}},
+            "data": {"type_ldt_mapping": {"Panel : P1": "LDT/p1.ldt"}, "disabled_luminaire_types": ["N : N1"]},
+            "rooms_from_others": [office.Id],
+        })
+        self.assertEqual(w.type_ldt_mapping, {"Panel : P1": "LDT/p1.ldt"})
+        self.assertEqual(w.disabled_luminaire_types, {"N : N1"})
+        self.assertIn(u"5.01 Büro", w.TxtStatus.Text)
+        self.assertIn(u"Modell neu einlesen", w.TxtStatus.Text)
+
+    def test_no_base_no_change(self):
+        w = _make_window()
+        w.type_ldt_mapping = {"A": "a.ldt"}
+        w._apply_merge_report({"base": None, "data": {}})
+        self.assertEqual(w.type_ldt_mapping, {"A": "a.ldt"})
