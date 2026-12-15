@@ -557,7 +557,7 @@ class TestMergeReport(unittest.TestCase):
         self.assertEqual(w.type_ldt_mapping, {"Panel : P1": "LDT/p1.ldt"})
         self.assertEqual(w.disabled_luminaire_types, {"N : N1"})
         self.assertIn(u"5.01 Büro", w.TxtStatus.Text)
-        self.assertIn(u"Modell neu einlesen", w.TxtStatus.Text)
+        self.assertIn(u"Aus Revit neu einlesen", w.TxtStatus.Text)
 
     def test_no_base_no_change(self):
         w = _make_window()

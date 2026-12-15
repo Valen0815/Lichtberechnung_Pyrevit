@@ -217,7 +217,7 @@ class TestModels(unittest.TestCase):
         self.assertFalse(vm.IsSelected)
         self.assertFalse(vm.IsCheckboxEnabled)
         self.assertEqual(vm.DisplayOpacity, 0.40)
-        self.assertIn("🚫", vm.DisplayTitle)
+        self.assertIn("⊘", vm.DisplayTitle)
         self.assertEqual(vm.StatusBadgeText, "Deaktiviert")
 
         # Attempt to select while deactivated
@@ -249,7 +249,7 @@ class TestModels(unittest.TestCase):
         self.assertEqual(tvm.CountStr, "12x")
         self.assertEqual(tvm.FluxStr, "4200 lm")
         self.assertFalse(tvm.IsAssigned)
-        self.assertEqual(tvm.StatusText, "⚠️ Standard")
+        self.assertEqual(tvm.StatusText, "⚠ Keine LDT")
         self.assertEqual(tvm.PhotometricFileShort, "Standard-Downlight (Ersatz)")
         self.assertEqual(tvm.LdtLuminaireName, "-")
 
@@ -273,7 +273,7 @@ class TestModels(unittest.TestCase):
         try:
             os.path.exists = lambda p: True
             self.assertTrue(tvm_assigned.IsAssigned)
-            self.assertEqual(tvm_assigned.StatusText, "✅ Zugewiesen")
+            self.assertEqual(tvm_assigned.StatusText, "✓ Zugewiesen")
             self.assertEqual(tvm_assigned.LdtLuminaireName, "Siella G4 D M73 OP 3400 840")
         finally:
             os.path.exists = original_exists

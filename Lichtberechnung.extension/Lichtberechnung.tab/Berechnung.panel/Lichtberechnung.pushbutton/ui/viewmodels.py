@@ -207,7 +207,7 @@ class RoomViewModel(System.Object):
     def DisplayTitle(self):
         num = self.Number if self.Number else u"-"
         if self.is_deactivated:
-            return u"🚫 {} - {}".format(num, self.Name)
+            return u"⊘ {} - {}".format(num, self.Name)
         return u"{} - {}".format(num, self.Name)
 
     @property
@@ -431,7 +431,7 @@ class LuminaireViewModel(System.Object):
     @property
     def StatusText(self):
         if self.IsDisabled:
-            return u"🚫 Deaktiviert"
+            return u"⊘ Deaktiviert"
         return u"LDT zugewiesen" if self.luminaire.photometric_file else u"Standard"
 
 
@@ -584,8 +584,8 @@ class ProjectLuminaireTypeViewModel(System.Object):
     @property
     def StatusText(self):
         if self.is_disabled:
-            return u"🚫 Deaktiviert"
-        return u"✅ Zugewiesen" if self.IsAssigned else u"⚠️ Standard"
+            return u"⊘ Deaktiviert"
+        return u"✓ Zugewiesen" if self.IsAssigned else u"⚠ Keine LDT"
 
     @property
     def StatusColor(self):

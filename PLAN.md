@@ -131,7 +131,7 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   Pfade, Suche nach Dateinamen, Typparameter der Familie als Hinweis.
   Reihenfolge: Einzelleuchte → Typzuordnung → Revit-Parameter → Katalog (nur
   Einträge mit `auto_assign: true`). Namensähnlichkeit nur noch über den Knopf
-  „Auto-Erkennung“ mit Liste zum Prüfen.
+  „Vorschläge suchen“ mit Liste zum Prüfen.
 - [x] **3.4 „Nur geänderte & neue berechnen“**: Fingerprint (Geometrie, Leuchten,
   LDT, Einstellungen) erkennt veraltete Räume; Status „Veraltet“ in der Liste.
   Hinweis: Nach dem Update erscheinen alte Ergebnisse einmalig als veraltet.
@@ -143,6 +143,15 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   „Erfüllt“ heißt jetzt alle Prüfungen (Em, U0, Teilflächen, Wand, Decke, UGR, Ev),
   im Bericht genauso. Nicht berechnete Räume werden gesammelt gemeldet.
 
+- [x] **3.7 Oberfläche aufgeräumt**: Reiter in Ablauf-Reihenfolge (Leuchtentypen →
+  Raum & Raumtyp → Leuchten im Raum → Ergebnis Raum → Übersicht & Bericht);
+  ein „Aus Revit neu einlesen“ im Kopf statt fünf Aktualisieren-Knöpfen; linke
+  Spalte nur Raumliste und Berechnen; Raumbericht im Reiter „Ergebnis Raum“,
+  Gesamtbericht und „In Revit schreiben“ in „Übersicht & Bericht“; „Raumtyp
+  übernehmen“ / „Eingaben speichern“ statt zwei „Werte …“-Knöpfen; Kontextmenü
+  der Raumliste (im Modell zeigen, deaktivieren); keine Emoji-Symbole mehr.
+  Offen: in Revit ansehen (Screenshots), danach Feinschliff.
+
 ## Phase 4 – Stabilität im Teambetrieb
 
 - [x] **4.1 Revit-API aus dem nicht-modalen Fenster**: Parameter schreiben, Zeigen
@@ -152,7 +161,7 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   gelesen und zusammengeführt (Stand beim Laden / eigener Stand / Datei):
   pro Raum gilt die eigene Änderung, sonst der Stand der Datei; Zuordnungen je
   Eintrag. Neue Räume anderer bleiben erhalten. Hinweis auf Räume, die andere
-  gespeichert haben; „Modell neu einlesen“ zeigt deren Stand.
+  gespeichert haben; „Aus Revit neu einlesen“ zeigt deren Stand.
   Ändern zwei Personen *denselben* Raum, gewinnt die zuletzt gespeicherte.
 - [x] **4.3 Dokumentwechsel**: Fenster gehört fest zu einem Modell (Titel mit
   Modellname). Start in einem anderen Modell speichert und schließt das alte

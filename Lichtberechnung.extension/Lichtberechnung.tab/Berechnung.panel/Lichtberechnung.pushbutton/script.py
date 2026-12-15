@@ -297,7 +297,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                 names.append(self._room_label(vm) if vm is not None else r_id)
             more = u" …" if len(others) > 5 else u""
             msg = (u"{} Raum/Räume wurden inzwischen von anderen gespeichert ({}{}). "
-                   u"'Modell neu einlesen' zeigt deren Stand.").format(len(others), u", ".join(names), more)
+                   u"'Aus Revit neu einlesen' zeigt deren Stand.").format(len(others), u", ".join(names), more)
             log_info(msg)
             if hasattr(self, "TxtStatus") and self.TxtStatus:
                 self.TxtStatus.Text = msg
@@ -612,6 +612,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.BtnToggleDeactivateRoom.Click += self.OnToggleDeactivateRoom
         if hasattr(self, "MnuToggleDeactivateRoom") and self.MnuToggleDeactivateRoom:
             self.MnuToggleDeactivateRoom.Click += self.OnToggleDeactivateRoom
+        if hasattr(self, "MnuShowRoomInModel") and self.MnuShowRoomInModel:
+            self.MnuShowRoomInModel.Click += self.OnShowRoomInModelClick
         if hasattr(self, "ChkRoomIsActive") and self.ChkRoomIsActive:
             self.ChkRoomIsActive.Checked += self.OnChkRoomIsActiveChanged
             self.ChkRoomIsActive.Unchecked += self.OnChkRoomIsActiveChanged
@@ -1000,7 +1002,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
     def _try_auto_match_ldt(self, fam, typ):
         """
-        'Auto-Erkennung' button only: catalog, then file names in the Demo folder that
+        'Vorschläge suchen' button only: catalog, then file names in the Demo folder that
         contain words of the family/type name. Returns (ldt_path, photo_obj) or (None, None).
         Not used automatically, because a name match is no proof of the right luminaire.
         """
@@ -2197,7 +2199,7 @@ class LichtberechnungWindow(forms.WPFWindow):
         if failed_rooms:
             report.append((u"Fehler bei der Berechnung (Details im Protokoll):", failed_rooms))
         if skipped_no_type:
-            report.append((u"Kein Raumtyp zugeordnet (Raum auswählen, Raumtyp wählen, 'Werte übernehmen'):", skipped_no_type))
+            report.append((u"Kein Raumtyp zugeordnet (Raum auswählen, Raumtyp wählen, 'Raumtyp übernehmen'):", skipped_no_type))
         if skipped_no_geometry:
             report.append((u"Keine berechenbare Geometrie (Raum nicht platziert oder nicht umschlossen):", skipped_no_geometry))
         if report:
@@ -2323,7 +2325,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             if hasattr(self, "TabHeatmap") and self.TabHeatmap:
                 is_heatmap_visible = (self.TabWorkspace.SelectedItem == self.TabHeatmap)
             else:
-                is_heatmap_visible = (self.TabWorkspace.SelectedIndex == 2)
+                is_heatmap_visible = (self.TabWorkspace.SelectedIndex == 3)
         except Exception:
             is_heatmap_visible = False
 
@@ -2491,7 +2493,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             if hasattr(self, "TabHeatmap") and self.TabHeatmap:
                 is_heatmap = (self.TabWorkspace.SelectedItem == self.TabHeatmap)
             else:
-                is_heatmap = (self.TabWorkspace.SelectedIndex == 2)
+                is_heatmap = (self.TabWorkspace.SelectedIndex == 3)
 
             if is_heatmap:
                 pending = getattr(self, "_pending_heatmap_result", None)
@@ -2670,7 +2672,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                 if recalculate:
                     self.OnCalculateClick(None, None, target_rooms=[room_vm])
                 elif room_vm.result:
-                    self.TxtStatus.Text += u" Hinweis: Bitte '▶ Berechnung starten' anklicken, um neues Ergebnis zu sehen."
+                    self.TxtStatus.Text += u" Hinweis: Bitte '▶ Berechnen' anklicken, um neues Ergebnis zu sehen."
             else:
                 self.TxtStatus.Text = u"Raum '{}' hat keine berechenbare Raumgeometrie im Modell.".format(room_vm.Name)
 
@@ -2896,10 +2898,10 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         if hasattr(self, "BtnToggleTypeActive") and self.BtnToggleTypeActive:
             if getattr(type_vm, "IsDisabled", False):
-                self.BtnToggleTypeActive.Content = u"✅ Typ aktivieren"
+                self.BtnToggleTypeActive.Content = u"Typ aktivieren"
                 self.BtnToggleTypeActive.ToolTip = u"Diesen Leuchtentyp wieder für Berechnungen und Heatmap aktivieren"
             else:
-                self.BtnToggleTypeActive.Content = u"🚫 Typ deaktivieren"
+                self.BtnToggleTypeActive.Content = u"Typ deaktivieren"
                 self.BtnToggleTypeActive.ToolTip = u"Diesen Leuchtentyp von der Berechnung und Heatmap ausschließen"
 
         if hasattr(self, "TxtTypeLuminousFlux") and self.TxtTypeLuminousFlux:
@@ -3185,15 +3187,15 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.save_cache()
         if matched_count > 0:
             forms.alert(
-                u"Auto-Erkennung abgeschlossen: {} Leuchtentyp(en) zugeordnet.\n\n{}\n\n"
+                u"Vorschläge übernommen: {} Leuchtentyp(en) zugeordnet.\n\n{}\n\n"
                 u"Bitte prüfen: Die Zuordnung erfolgt über den Namen und ist kein Nachweis, dass es "
                 u"die richtige Leuchte ist.".format(matched_count, u"\n".join(matched_lines[:25])),
-                title=u"Auto-Erkennung erfolgreich"
+                title=u"Vorschläge suchen"
             )
         else:
             forms.alert(
-                u"Keine weiteren passenden LDT-Dateien im Demo- oder Katalogordner gefunden.\nSie können LDT-Dateien manuell über 'LDT-Datei für Typ zuweisen...' hinterlegen.",
-                title=u"Auto-Erkennung"
+                u"Keine weiteren passenden LDT-Dateien im Demo- oder Katalogordner gefunden.\nSie können LDT-Dateien über 'LDT/IES zuweisen…' hinterlegen.",
+                title=u"Vorschläge suchen"
             )
 
     def OnShowTypeInModelClick(self, sender, e):

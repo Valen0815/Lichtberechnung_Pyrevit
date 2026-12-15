@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lichtberechnung nach DIN EN 12464-1"
+        Title="Lichtberechnung – DIN EN 12464-1 / ASR A3.4"
         Height="820" Width="1240"
         MinHeight="700" MinWidth="1050"
         WindowStartupLocation="CenterScreen"
@@ -59,6 +59,41 @@
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
+        <!-- Kleine Knöpfe in Werkzeugleisten -->
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Background" Value="#E2E8F0"/>
+            <Setter Property="Foreground" Value="#334155"/>
+        </Style>
+
+        <Style x:Key="ToolPrimaryButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Background" Value="#2563EB"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+        </Style>
+
+        <Style x:Key="HintText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#64748B"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
         <Style x:Key="StepButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Height" Value="Auto"/>
             <Setter Property="Padding" Value="12,6"/>
@@ -90,11 +125,11 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Vertical">
-                    <TextBlock Text="MEP-LICHTBERECHNUNG" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF"/>
-                    <TextBlock Text="Punktweise photometrische Beleuchtungsberechnung nach DIN EN 12464-1" FontSize="11" Foreground="#94A3B8"/>
+                    <TextBlock Text="LICHTBERECHNUNG MEP-RÄUME" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock Text="Punktweise Berechnung nach DIN EN 12464-1 und ASR A3.4 · EULUMDAT (LDT) &amp; IES" FontSize="11" Foreground="#94A3B8"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtHeaderInfo" Text="DIN EN 12464-1 / ASR A3.4 | EULUMDAT (LDT) &amp; IES" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,15,0"/>
+                    <Button x:Name="BtnReloadModel" Content="⟳ Aus Revit neu einlesen" Style="{StaticResource HeaderButton}" ToolTip="Speichert die eigenen Änderungen, liest alle MEP-Räume und Leuchten neu aus Revit und übernimmt, was andere inzwischen gespeichert haben"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -156,7 +191,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="MEP-Räume" FontWeight="Bold" FontSize="14" Foreground="#1E293B" VerticalAlignment="Center"/>
+                        <TextBlock Text="MEP-Räume" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
                         <ComboBox Grid.Column="1" x:Name="CboRoomFilter" Width="150" Height="26" FontSize="12" SelectedIndex="0" ToolTip="Liste nach Status filtern">
                             <ComboBoxItem Content="Alle Räume"/>
                             <ComboBoxItem Content="Nicht erfüllt"/>
@@ -174,7 +209,7 @@
                             <RowDefinition Height="4"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBox Grid.Row="0" x:Name="TxtSearchRoom" ToolTip="Suche nach Raumnummer oder Raumname"/>
+                        <TextBox Grid.Row="0" x:Name="TxtSearchRoom" ToolTip="Suchen nach Raumnummer oder Raumname"/>
                         <CheckBox Grid.Row="2" x:Name="ChkHideDeactivated" Content="Deaktivierte Räume ausblenden" FontSize="11" Foreground="#64748B" ToolTip="Blendet deaktivierte Räume (z. B. Schächte, Hohlräume) aus der Liste aus"/>
                     </Grid>
 
@@ -182,7 +217,9 @@
                     <ListBox Grid.Row="2" x:Name="LstRooms" SelectionMode="Extended" BorderBrush="#E2E8F0" BorderThickness="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ContextMenu>
                             <ContextMenu>
-                                <MenuItem x:Name="MnuToggleDeactivateRoom" Header="🚫 Raum deaktivieren / aktivieren"/>
+                                <MenuItem x:Name="MnuShowRoomInModel" Header="Im Modell zeigen"/>
+                                <Separator/>
+                                <MenuItem x:Name="MnuToggleDeactivateRoom" Header="Raum deaktivieren / aktivieren"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
@@ -209,36 +246,23 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- Room selection helper buttons -->
+                    <!-- Haken setzen -->
                     <Grid Grid.Row="3" Margin="0,8,0,12">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="6"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="6"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Grid Grid.Row="0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="8"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" x:Name="BtnSelectAllRooms" Content="Alle anhaken" Style="{StaticResource SecondaryButton}" Height="28"/>
-                            <Button Grid.Column="2" x:Name="BtnDeselectAllRooms" Content="Keine" Style="{StaticResource SecondaryButton}" Height="28"/>
-                        </Grid>
-                        <Button Grid.Row="2" x:Name="BtnToggleDeactivateRoom" Content="🚫 Raum deaktivieren / aktivieren" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Schließt den markierten Raum dauerhaft von Berechnungen aus (z. B. Schächte, Hohlräume)"/>
-                        <Button Grid.Row="4" x:Name="BtnReloadModel" Content="🔄 Modell neu einlesen" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Liest alle MEP-Räume und Leuchten frisch aus Revit ein"/>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" x:Name="BtnSelectAllRooms" Content="Alle anhaken" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Hakt alle sichtbaren, aktiven Räume an (Filter und Suche werden berücksichtigt)"/>
+                        <Button Grid.Column="2" x:Name="BtnDeselectAllRooms" Content="Keine" Style="{StaticResource SecondaryButton}" Height="28"/>
                     </Grid>
 
-                    <!-- Main Action Buttons -->
+                    <!-- Berechnen -->
                     <StackPanel Grid.Row="4">
-                        <Button x:Name="BtnCalculate" Content="▶ Berechnen (angehakte Räume)" Style="{StaticResource SuccessButton}" Height="38" FontSize="14" Margin="0,0,0,6" ToolTip="Berechnet alle angehakten Räume, ohne Haken den aktiven Raum. Jeder Raum mit den Vorgaben seines Raumtyps."/>
-                        <Button x:Name="BtnCalculateChanged" Content="⟳ Nur geänderte &amp; neue berechnen" Style="{StaticResource SecondaryButton}" Height="32" Margin="0,0,0,6" ToolTip="Liest die Räume (angehakte, sonst alle) neu aus Revit und berechnet nur Räume, deren Geometrie, Leuchten oder Einstellungen sich geändert haben oder die noch nicht berechnet sind."/>
-                        <Button x:Name="BtnCancelCalculation" Content="■ Abbrechen" Style="{StaticResource DangerButton}" Height="32" Margin="0,0,0,8" Visibility="Collapsed" ToolTip="Beendet die Berechnung nach dem laufenden Rechenschritt"/>
-                        <Button x:Name="BtnExportPdf" Content="📑 DIN A4 PDF exportieren" Style="{StaticResource PrimaryButton}" Height="34" Margin="0,0,0,6" ToolTip="Exportiert einen druckfertigen Nachweis direkt als DIN A4 PDF"/>
-                        <Button x:Name="BtnWriteToRevit" Content="⇩ Ergebnisse in Revit schreiben" Style="{StaticResource SecondaryButton}" Height="28" Margin="0,0,0,6" ToolTip="Schreibt Em, Soll, U0, UGR, Status, Raumtyp und Hinweise der angehakten (sonst aller) berechneten Räume in die Parameter der MEP-Räume. Parameternamen in config/settings.json; fehlende Parameter werden gemeldet, nicht angelegt."/>
-                        <Button x:Name="BtnExportReport" Content="🌐 HTML-Bericht öffnen" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Öffnet die interaktive HTML-Webansicht im Standardbrowser"/>
+                        <Button x:Name="BtnCalculate" Content="▶ Berechnen" Style="{StaticResource SuccessButton}" Height="40" FontSize="14" Margin="0,0,0,6" ToolTip="Berechnet alle angehakten Räume, ohne Haken den markierten Raum. Jeder Raum mit den Vorgaben seines Raumtyps."/>
+                        <Button x:Name="BtnCalculateChanged" Content="Nur geänderte &amp; neue berechnen" Style="{StaticResource SecondaryButton}" Height="32" ToolTip="Liest die Räume (angehakte, sonst alle) neu aus Revit und berechnet nur Räume, deren Geometrie, Leuchten oder Einstellungen sich geändert haben oder die noch nicht berechnet sind."/>
+                        <Button x:Name="BtnCancelCalculation" Content="■ Abbrechen" Style="{StaticResource DangerButton}" Height="32" Margin="0,6,0,0" Visibility="Collapsed" ToolTip="Beendet die Berechnung nach dem laufenden Rechenschritt"/>
+                        <TextBlock Text="Rechtsklick auf einen Raum: im Modell zeigen, deaktivieren." Style="{StaticResource HintText}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -246,8 +270,113 @@
             <!-- RIGHT: TABBED WORKSPACE -->
             <TabControl Grid.Column="2" x:Name="TabWorkspace" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
                 
-                <!-- TAB 1: EINSTELLUNGEN -->
-                <TabItem x:Name="TabSettings" Header="Raum &amp; Raumtyp" FontSize="13" FontWeight="SemiBold">
+                <!-- LEUCHTENTYPEN DES PROJEKTS (Schritt 1) -->
+                <TabItem x:Name="TabProjectLuminaires" Header="Leuchtentypen" FontSize="13" FontWeight="SemiBold">
+                    <Grid Margin="15">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- HEADER & ACTIONS -->
+                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Leuchtentypen des Projekts" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="Jedem Typ eine LDT/IES-Datei zuweisen; sie gilt sofort für alle Räume. Typen ohne Datei werden mit einem Ersatz-Downlight gerechnet." Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnAutoMatchAllLdt" Content="Vorschläge suchen…" Style="{StaticResource ToolButton}" Margin="10,0,0,0" ToolTip="Sucht passende LDT-Dateien über den Leuchtenkatalog und die Dateinamen im Demo-Ordner. Die Treffer werden zur Prüfung aufgelistet."/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- MAIN TABLE -->
+                        <DataGrid Grid.Row="1" x:Name="DgProjectLuminaireTypes" AutoGenerateColumns="False" CanUserAddRows="False"
+                                  BorderBrush="#CBD5E1" BorderThickness="1" Background="#FFFFFF" RowHeight="36" SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Aktiv" Width="50">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsActiveForCalculation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      ToolTip="Aktivieren oder von der Berechnung/Heatmap ausschließen"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Status" Width="120" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding StatusBg}" Padding="6,3" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                                <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusFg}" FontWeight="Bold" FontSize="11"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Revit-Familie" Binding="{Binding FamilyName}" Width="220" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Familientyp" Binding="{Binding TypeName}" Width="170" FontWeight="SemiBold" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Anzahl" Binding="{Binding CountStr}" Width="75" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Lichtstrom" Binding="{Binding FluxStr}" Width="95" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Zugeordnete LDT-Datei" Binding="{Binding PhotometricFileShort}" Width="190" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Datenblatt" Binding="{Binding DatasheetFileShort}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Leuchtenname lt. LDT" Binding="{Binding LdtLuminaireName}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- SELECTED TYPE MANAGEMENT PANEL -->
+                        <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,12,0,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="8"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <Grid Grid.Row="0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                                        <TextBlock Text="Markierter Typ:" FontSize="11" Foreground="#64748B"/>
+                                        <TextBlock x:Name="TxtSelectedTypeTitle" Text="Kein Typ ausgewählt – bitte eine Zeile anklicken" FontWeight="Bold" FontSize="13" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+                                        <Button x:Name="BtnGlobalAssignLdt" Content="LDT/IES zuweisen…" Style="{StaticResource ToolPrimaryButton}" ToolTip="Weist allen Leuchten dieses Typs im gesamten Projekt eine LDT/IES-Datei zu"/>
+                                        <Button x:Name="BtnGlobalClearLdt" Content="LDT entfernen" Style="{StaticResource ToolButton}" ToolTip="Entfernt die Zuordnung; der Typ wird mit dem Ersatz-Downlight gerechnet"/>
+                                        <Button x:Name="BtnAssignDatasheet" Content="Datenblatt…" Style="{StaticResource ToolButton}" ToolTip="Weist diesem Typ ein Datenblatt (PDF oder Bild) für den Anhang des Berichts zu"/>
+                                        <Button x:Name="BtnClearDatasheet" Content="Datenblatt entfernen" Style="{StaticResource ToolButton}" ToolTip="Entfernt das zugewiesene Datenblatt"/>
+                                        <Button x:Name="BtnShowTypeInModel" Content="Im Modell zeigen" Style="{StaticResource ToolButton}" ToolTip="Wählt ein Exemplar dieses Typs in Revit aus und zoomt darauf"/>
+                                        <Button x:Name="BtnToggleTypeActive" Content="Typ deaktivieren" Style="{StaticResource ToolButton}" ToolTip="Schließt diesen Typ von der Berechnung aus (z. B. Notleuchten) oder aktiviert ihn wieder"/>
+                                    </WrapPanel>
+                                </Grid>
+
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Lichtstrom [lm]:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" x:Name="TxtTypeLuminousFlux" Height="26" Margin="0,0,8,0" VerticalContentAlignment="Center" ToolTip="Geben Sie hier den Nennlichtstrom der Leuchte in Lumen ein"/>
+                                    <Button Grid.Column="2" x:Name="BtnSaveTypeFlux" Content="Lichtstrom übernehmen" Style="{StaticResource ToolButton}" Height="26" Margin="0" ToolTip="Überschreibt den Lichtstrom dieses Typs (z. B. andere Bestückung als in der LDT-Datei)"/>
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtTypeLdtDetails" Text="Photometrie: Nicht zugewiesen (Synthetisches Ersatz-Downlight)" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="TxtTypeDatasheetDetails" Text="Datenblatt: Nicht hinterlegt" FontSize="11" Foreground="#64748B" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- RAUM & RAUMTYP (Standard beim Start) -->
+                <TabItem x:Name="TabSettings" Header="Raum &amp; Raumtyp" FontSize="13" FontWeight="SemiBold" IsSelected="True">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20">
                         <StackPanel>
                             <!-- Raum-Zusammenfassung -->
@@ -273,15 +402,15 @@
                                         <TextBlock x:Name="TxtActiveRoomHeight" Text="0.00 m" FontWeight="Bold" FontSize="15" Foreground="#0F172A"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnShowRoomInModel" Content="🔍 Im Modell zeigen" Style="{StaticResource SecondaryButton}" Height="32" Padding="10,0" Margin="0,0,6,0" ToolTip="Wählt diesen Raum im Revit-Grundriss/3D aus und zoomt auf ihn"/>
-                                        <Button x:Name="BtnRefreshActiveRoom" Content="🔄 Raum aktualisieren" Style="{StaticResource PrimaryButton}" Height="32" Padding="10,0" ToolTip="Liest Geometrie, Höhe und Leuchten für diesen Raum neu aus Revit ein"/>
+                                        <Button x:Name="BtnShowRoomInModel" Content="Im Modell zeigen" Style="{StaticResource ToolButton}" Margin="0,0,6,0" ToolTip="Wählt diesen Raum in Revit aus und zoomt auf ihn"/>
+                                        <Button x:Name="BtnRefreshActiveRoom" Content="⟳ Aus Revit aktualisieren" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Liest Geometrie, Höhe und Leuchten dieses Raums neu aus Revit ein"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
                             <!-- Hierarchische Raumtyp-Auswahl & Normatives Regelwerk -->
-                            <TextBlock Text="Raumtyp &amp; normative Vorgaben" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                            <TextBlock Text="Wählen Sie das normative Regelwerk, die Tätigkeit/Arbeitshaltung und die spezifische Raumart." FontSize="11" Foreground="#64748B" Margin="0,0,0,10"/>
+                            <TextBlock Text="Raumtyp &amp; normative Vorgaben" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Regelwerk, Arbeitshaltung und Raumart wählen, dann „Raumtyp übernehmen“: Die Sollwerte des Raumtyps werden in die Planungswerte geladen und für den Raum gespeichert." Style="{StaticResource HintText}" Margin="0,0,0,10"/>
                             
                             <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,16">
                                 <Grid>
@@ -301,7 +430,7 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Normatives Regelwerk / Standard:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                            <TextBlock Text="Regelwerk:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
                                             <ComboBox x:Name="CboNormProfile" Height="28">
                                                 <ComboBoxItem Content="DIN EN 12464-1:2021 (Europäische Norm)" IsSelected="True"/>
                                                 <ComboBoxItem Content="ASR A3.4:2023 (Arbeitsstättenregel Deutschland)"/>
@@ -309,7 +438,7 @@
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Arbeitshaltung / Tätigkeit:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                            <TextBlock Text="Arbeitshaltung:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
                                             <ComboBox x:Name="CboWorkPosture" Height="28">
                                                 <ComboBoxItem Content="Sitzende Tätigkeit (Eh = 0,75 m, Ev = 1,20 m)" IsSelected="True"/>
                                                 <ComboBoxItem Content="Stehende Tätigkeit (Eh = 0,85 m, Ev = 1,60 m)"/>
@@ -327,11 +456,11 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="1. Übergeordneter Bereich:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                            <TextBlock Text="Bereich:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
                                             <ComboBox x:Name="CboMainCategory" DisplayMemberPath="Name" Height="28"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="2. Spezifische Raumart (Sollwert Em):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                            <TextBlock Text="Raumart (Sollwert Em):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
                                             <ComboBox x:Name="CboSubCategory" DisplayMemberPath="DisplayName" Height="28"/>
                                         </StackPanel>
                                     </Grid>
@@ -341,19 +470,25 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="10"/>
                                             <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="10"/>
-                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" x:Name="TxtStandardInfo" Text="Normativer Bezug: DIN EN 12464-1" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="2" x:Name="BtnApplyRoomType" Content="Werte übernehmen" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"/>
-                                        <Button Grid.Column="4" x:Name="BtnSaveSettings" Content="💾 Werte für Raum speichern" Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0"/>
+                                        <TextBlock Grid.Column="0" x:Name="TxtStandardInfo" Text="Normativer Bezug: DIN EN 12464-1" Style="{StaticResource HintText}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="2" x:Name="BtnApplyRoomType" Content="Raumtyp übernehmen" Style="{StaticResource ToolPrimaryButton}" Margin="0" ToolTip="Ordnet dem Raum den gewählten Raumtyp zu, lädt dessen Sollwerte in die Planungswerte und speichert"/>
                                     </Grid>
                                 </Grid>
                             </Border>
 
                             <!-- Planungswerte (immer sichtbar) -->
-                            <TextBlock Text="Planungswerte" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                            <TextBlock Text="Kommen aus dem Raumtyp und können je Raum angepasst werden („Werte für Raum speichern“)." FontSize="11" Foreground="#64748B" Margin="0,0,0,10"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Planungswerte" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Kommen aus dem Raumtyp. Abweichungen für diesen Raum eintragen und „Eingaben speichern“." Style="{StaticResource HintText}"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" x:Name="BtnSaveSettings" Content="Eingaben speichern" Style="{StaticResource ToolPrimaryButton}" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Speichert die Planungswerte als Vorgabe für diesen Raum (ein vorhandenes Ergebnis wird neu bewertet)"/>
+                            </Grid>
 
                             <Grid Margin="0,0,0,16">
                                 <Grid.ColumnDefinitions>
@@ -474,7 +609,6 @@
                     </ScrollViewer>
                 </TabItem>
 
-
                 <!-- TAB 2: ERFASSTE LEUCHTEN IM RAUM -->
                 <TabItem x:Name="TabRoomLuminaires" Header="Leuchten im Raum" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
@@ -490,12 +624,11 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Im aktiven MEP-Raum gefundene Leuchten:" FontWeight="Bold" FontSize="14"/>
-                                <TextBlock Text="Leuchten werden über Revit-Phasen und geometrische Raumüberdeckung zugeordnet." FontSize="11" Foreground="#64748B"/>
+                                <TextBlock Text="Leuchten im markierten Raum" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="Zuordnung über Phase und Lage im Raum. Doppelklick auf eine Zeile zeigt die Leuchte in Revit." Style="{StaticResource HintText}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnShowLuminaireInModel" Content="🔍 Leuchte in Revit zeigen" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0" ToolTip="Wählt die in der Tabelle markierte Leuchte in Revit aus und zoomt auf sie"/>
-                                <Button x:Name="BtnRefreshLuminaires" Content="🔄 Leuchten neu einlesen" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" ToolTip="Liest die Leuchten im aktiven Raum frisch aus Revit ein"/>
+                                <Button x:Name="BtnShowLuminaireInModel" Content="Im Modell zeigen" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Wählt die markierte Leuchte in Revit aus und zoomt auf sie"/>
                             </StackPanel>
                         </Grid>
 
@@ -535,16 +668,16 @@
                                     <ColumnDefinition Width="8"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Familientyp:" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="2" x:Name="CboLuminaireTypes" DisplayMemberPath="DisplayName"/>
-                                <Button Grid.Column="4" x:Name="BtnAssignLdtByType" Content="📁 LDT für Familientyp zuweisen..." Style="{StaticResource PrimaryButton}"/>
-                                <Button Grid.Column="6" x:Name="BtnAssignLdtSingle" Content="Nur Einzelleuchte" Style="{StaticResource SecondaryButton}"/>
+                                <TextBlock Text="LDT/IES zuweisen für:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="2" x:Name="CboLuminaireTypes" DisplayMemberPath="DisplayName" ToolTip="Leuchtentyp, dem die Datei im ganzen Projekt zugewiesen wird"/>
+                                <Button Grid.Column="4" x:Name="BtnAssignLdtByType" Content="Typ (ganzes Projekt)…" Style="{StaticResource ToolPrimaryButton}" Margin="0" ToolTip="Weist allen Leuchten dieses Typs im Projekt eine LDT/IES-Datei zu"/>
+                                <Button Grid.Column="6" x:Name="BtnAssignLdtSingle" Content="Nur markierte Leuchte…" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Weist nur der in der Tabelle markierten Leuchte eine eigene LDT/IES-Datei zu"/>
                             </Grid>
                         </Border>
                     </Grid>
                 </TabItem>
 
-                <!-- TAB 4: ERGEBNISSE & HEATMAP -->
+                <!-- ERGEBNIS RAUM -->
                 <TabItem x:Name="TabHeatmap" Header="Ergebnis Raum" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
@@ -652,10 +785,12 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Photometrische Falschfarben-Heatmap (Beleuchtungsstärken auf Nutzebene):" FontWeight="SemiBold" FontSize="12" Foreground="#475569" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="0" Text="Falschfarbendarstellung der Nutzebene" FontWeight="SemiBold" FontSize="12" Foreground="#475569" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnShowRoomInModelHeatmap" Content="🔍 Im Modell zeigen" ToolTip="Springt direkt zu diesem Raum im Revit-Modell" Style="{StaticResource SecondaryButton}" Height="26" Padding="10,0" FontSize="11" Margin="0,0,8,0"/>
-                                    <Button x:Name="BtnRefreshAndRecalc" Content="🔄 Aktualisieren &amp; neu berechnen" ToolTip="Liest geänderte Höhen, Positionen oder Leuchten aus Revit ein und berechnet sofort neu" Style="{StaticResource SuccessButton}" Height="26" Padding="12,0" FontSize="11"/>
+                                    <Button x:Name="BtnRefreshAndRecalc" Content="⟳ Aktualisieren &amp; neu berechnen" Style="{StaticResource ToolButton}" Margin="0,0,12,0" ToolTip="Liest geänderte Höhen, Positionen oder Leuchten dieses Raums aus Revit und berechnet sofort neu"/>
+                                    <TextBlock Text="Bericht Raum:" FontSize="11" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnExportPdf" Content="PDF" Style="{StaticResource ToolPrimaryButton}" Margin="0,0,6,0" ToolTip="Nachweis dieses Raums als DIN-A4-PDF"/>
+                                    <Button x:Name="BtnExportReport" Content="HTML" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Nachweis dieses Raums als HTML im Browser"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -667,7 +802,7 @@
                     </Grid>
                 </TabItem>
 
-                <!-- TAB 4: MULTI-ROOM GESAMTÜBERSICHT -->
+                <!-- ÜBERSICHT & BERICHT (alle Räume) -->
                 <TabItem x:Name="TabMultiRoom" Header="Übersicht &amp; Bericht" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
@@ -677,28 +812,27 @@
                         </Grid.RowDefinitions>
 
                         <!-- HEADER & EXPORT TOOLBAR -->
-                        <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Zusammenfassung aller berechneten Räume:" FontWeight="Bold" FontSize="14" Foreground="#0F172A"/>
-                                    <TextBlock Text="Übersicht für das Gesamtprojekt mit Soll-Ist-Vergleich und DIN EN 12464-1 Konformitätsbewertung." FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Export-Umfang:" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#475569"/>
-                                    <ComboBox x:Name="CboExportScope" Width="180" Height="28" Margin="0,0,12,0" ToolTip="Wählen Sie, welche Räume in der Tabelle und beim PDF-Export enthalten sein sollen">
-                                        <ComboBoxItem Content="Alle berechneten Räume" IsSelected="True"/>
-                                        <ComboBoxItem Content="Nur angehakte Räume"/>
-                                    </ComboBox>
-                                    <TextBlock Text="3D-Ansicht für Deckblatt:" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#475569"/>
-                                    <ComboBox x:Name="CboCover3DView" DisplayMemberPath="Name" Width="180" Height="28" Margin="0,0,12,0" ToolTip="Wählen Sie eine 3D-Ansicht aus dem Revit-Modell für das Deckblatt der Gesamtdokumentation"/>
-                                    <Button x:Name="BtnExportMultiRoomPdf" Content="📑 Gesamt-PDF exportieren..." Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,6,0" ToolTip="Erstellt eine vollständige mehrseitige DIN A4 Gesamtdokumentation mit Deckblatt, 3D-Bild, Inhaltsverzeichnis, allen Raumauswertungen und Leuchten-Datenblättern"/>
-                                    <Button x:Name="BtnExportMultiRoomHtml" Content="🌐 HTML" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" ToolTip="Öffnet die Gesamtdokumentation im Webbrowser"/>
-                                </StackPanel>
-                            </Grid>
+                        <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10,6,4" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Alle berechneten Räume" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="Soll-Ist-Vergleich mit allen Anforderungen des Raumtyps. Hinweise als Tooltip in der Spalte „Hinweise“." Style="{StaticResource HintText}" Margin="0,2,0,8"/>
+                                <WrapPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                                        <TextBlock Text="Umfang:" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#475569"/>
+                                        <ComboBox x:Name="CboExportScope" Width="190" ToolTip="Welche Räume in Tabelle, Bericht und beim Schreiben nach Revit enthalten sind">
+                                            <ComboBoxItem Content="Alle berechneten Räume" IsSelected="True"/>
+                                            <ComboBoxItem Content="Nur angehakte Räume"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                                        <TextBlock Text="Deckblatt:" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#475569"/>
+                                        <ComboBox x:Name="CboCover3DView" DisplayMemberPath="Name" Width="190" ToolTip="3D-Ansicht aus dem Revit-Modell für das Deckblatt des Gesamtberichts"/>
+                                    </StackPanel>
+                                    <Button x:Name="BtnExportMultiRoomPdf" Content="Gesamtbericht PDF" Style="{StaticResource ToolPrimaryButton}" ToolTip="DIN-A4-Gesamtdokumentation mit Deckblatt, Inhaltsverzeichnis, allen Raumauswertungen und Datenblättern"/>
+                                    <Button x:Name="BtnExportMultiRoomHtml" Content="HTML" Style="{StaticResource ToolButton}" ToolTip="Gesamtdokumentation im Browser öffnen"/>
+                                    <Button x:Name="BtnWriteToRevit" Content="In Revit schreiben" Style="{StaticResource ToolButton}" ToolTip="Schreibt Em, Soll, U0, UGR, Status, Raumtyp und Hinweise der angehakten (sonst aller) berechneten Räume in die Parameter der MEP-Räume. Parameternamen in config/settings.json; fehlende Parameter werden gemeldet, nicht angelegt."/>
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
 
                         <DataGrid Grid.Row="1" x:Name="DgMultiRoom" AutoGenerateColumns="False" CanUserAddRows="False"
@@ -730,112 +864,6 @@
                         <Grid Grid.Row="2" Margin="0,12,0,0">
                             <TextBlock x:Name="TxtMultiRoomSummary" Text="Noch keine Räume berechnet." VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#475569"/>
                         </Grid>
-                    </Grid>
-                </TabItem>
-
-<!-- TAB 5: PROJEKT-LEUCHTENTYPEN (GLOBAL) -->
-                <TabItem x:Name="TabProjectLuminaires" Header="Leuchtentypen (Projekt)" FontSize="13" FontWeight="SemiBold">
-                    <Grid Margin="15">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- HEADER & ACTIONS -->
-                        <Grid Grid.Row="0" Margin="0,0,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Projektweite Leuchtentypen &amp; Photometrie-Zuweisung" FontWeight="Bold" FontSize="15" Foreground="#0F172A"/>
-                                <TextBlock Text="Alle im Modell platzierten Leuchtentypen auf einen Blick. Eine hier zugewiesene LDT-Datei gilt sofort für alle MEP-Räume des Projekts." FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnAutoMatchAllLdt" Content="✨ Auto-Erkennung (Demo/Katalog)" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0" ToolTip="Versucht automatisch passende LDT-Dateien anhand der Typennamen im Demo- und Katalogordner zu finden"/>
-                                <Button x:Name="BtnShowTypeInModel" Content="🔍 Typ in Revit zeigen" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0" ToolTip="Wählt ein Exemplar des markierten Typs im Revit-Modell aus und zoomt darauf"/>
-                                <Button x:Name="BtnScanProjectLuminaires" Content="🔄 Modell neu scannen" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" ToolTip="Liest alle platzierten Leuchten aus dem Modell neu ein"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- MAIN TABLE -->
-                        <DataGrid Grid.Row="1" x:Name="DgProjectLuminaireTypes" AutoGenerateColumns="False" CanUserAddRows="False"
-                                  BorderBrush="#CBD5E1" BorderThickness="1" Background="#FFFFFF" RowHeight="36" SelectionMode="Single">
-                            <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="Aktiv" Width="50">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsActiveForCalculation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                      ToolTip="Aktivieren oder von der Berechnung/Heatmap ausschließen"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Status" Width="120" IsReadOnly="True">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Border Background="{Binding StatusBg}" Padding="6,3" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
-                                                <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusFg}" FontWeight="Bold" FontSize="11"/>
-                                            </Border>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Revit-Familie" Binding="{Binding FamilyName}" Width="220" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Familientyp" Binding="{Binding TypeName}" Width="170" FontWeight="SemiBold" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Anzahl" Binding="{Binding CountStr}" Width="75" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Lichtstrom" Binding="{Binding FluxStr}" Width="95" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Zugeordnete LDT-Datei" Binding="{Binding PhotometricFileShort}" Width="190" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Datenblatt" Binding="{Binding DatasheetFileShort}" Width="160" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Leuchtenname lt. LDT" Binding="{Binding LdtLuminaireName}" Width="*" IsReadOnly="True"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-
-                        <!-- SELECTED TYPE MANAGEMENT PANEL -->
-                        <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,12,0,0">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="8"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                
-                                <Grid Grid.Row="0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Ausgewählter Familientyp:" FontSize="11" Foreground="#64748B"/>
-                                        <TextBlock x:Name="TxtSelectedTypeTitle" Text="Kein Typ ausgewählt – Bitte eine Zeile anklicken" FontWeight="Bold" FontSize="13" Foreground="#0F172A"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnToggleTypeActive" Content="🚫 Typ deaktivieren" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0" ToolTip="Schließt diesen Typ von der Berechnung und Heatmap aus oder aktiviert ihn wieder"/>
-                                        <Button x:Name="BtnAssignDatasheet" Content="📄 Datenblatt..." Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0" ToolTip="Weist diesem Typ ein Datenblatt (PDF oder Bild) für den Dokumentations-Anhang zu"/>
-                                        <Button x:Name="BtnClearDatasheet" Content="❌ Datenblatt entfernen" Style="{StaticResource SecondaryButton}" Height="30" Padding="8,0" Margin="0,0,6,0" ToolTip="Entfernt das zugewiesene Datenblatt"/>
-                                        <Button x:Name="BtnGlobalAssignLdt" Content="📁 LDT zuweisen..." Style="{StaticResource PrimaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0" ToolTip="Weist allen Leuchten dieses Typs im gesamten Projekt eine LDT-Datei zu"/>
-                                        <Button x:Name="BtnGlobalClearLdt" Content="❌ LDT entfernen" Style="{StaticResource SecondaryButton}" Height="30" Padding="8,0" ToolTip="Setzt diesen Typ auf das Standard-Ersatz-Downlight zurück"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <Grid Grid.Row="2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="120"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="16"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Lichtstrom [lm]:" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" x:Name="TxtTypeLuminousFlux" Height="26" Margin="0,0,8,0" VerticalContentAlignment="Center" ToolTip="Geben Sie hier den Nennlichtstrom der Leuchte in Lumen ein"/>
-                                    <Button Grid.Column="2" x:Name="BtnSaveTypeFlux" Content="💾 Lichtstrom anpassen" Style="{StaticResource SecondaryButton}" Height="26" Padding="10,0"/>
-                                    <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtTypeLdtDetails" Text="Photometrie: Nicht zugewiesen (Synthetisches Ersatz-Downlight)" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock x:Name="TxtTypeDatasheetDetails" Text="Datenblatt: Nicht hinterlegt" FontSize="11" Foreground="#64748B" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Grid>
-                        </Border>
                     </Grid>
                 </TabItem>
             </TabControl>
