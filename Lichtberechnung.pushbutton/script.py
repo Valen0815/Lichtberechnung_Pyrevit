@@ -68,7 +68,8 @@ from revit_adapter.fixture_extractor import FixtureExtractor
 
 from ui.viewmodels import (
     RoomCategoryItem, RoomTypeItem, RoomViewModel, LuminaireViewModel,
-    LuminaireTypeGroupItem, ProjectLuminaireTypeViewModel, MultiRoomRowViewModel
+    LuminaireTypeGroupItem, ProjectLuminaireTypeViewModel, MultiRoomRowViewModel,
+    ROOM_FILTERS, room_matches_filter, step_status_texts
 )
 
 
@@ -494,6 +495,14 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.BtnCalculateChanged.Click += self.OnCalculateChangedClick
         if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
             self.BtnCancelCalculation.Click += self.OnCancelCalculationClick
+        if hasattr(self, "CboRoomFilter") and self.CboRoomFilter:
+            self.CboRoomFilter.SelectionChanged += self.OnRoomFilterChanged
+        if hasattr(self, "BtnStepLuminaires") and self.BtnStepLuminaires:
+            self.BtnStepLuminaires.Click += self.OnStepLuminairesClick
+        if hasattr(self, "BtnStepRooms") and self.BtnStepRooms:
+            self.BtnStepRooms.Click += self.OnStepRoomsClick
+        if hasattr(self, "BtnStepResults") and self.BtnStepResults:
+            self.BtnStepResults.Click += self.OnStepResultsClick
 
         # Double-click support for quick navigation
         self.LstRooms.MouseDoubleClick += self.OnRoomListDoubleClick
@@ -896,10 +905,13 @@ class LichtberechnungWindow(forms.WPFWindow):
                 hide_deactivated = False
 
         search = (self.TxtSearchRoom.Text or "").strip().lower()
+        status_filter = self.current_room_filter()
         filtered = []
         item_to_reselect = None
         for vm in self.room_models:
             if hide_deactivated and vm.is_deactivated:
+                continue
+            if not room_matches_filter(vm, status_filter):
                 continue
             if not search or (search in vm.Name.lower() or search in vm.Number.lower()):
                 filtered.append(vm)
@@ -918,6 +930,51 @@ class LichtberechnungWindow(forms.WPFWindow):
                 self.active_room_vm = item_to_reselect
         finally:
             self._suppress_selection_event = False
+        self.update_step_status()
+
+    def current_room_filter(self):
+        """Status filter selected in CboRoomFilter ('all', 'not_met', ...)."""
+        try:
+            idx = self.CboRoomFilter.SelectedIndex if (hasattr(self, "CboRoomFilter") and self.CboRoomFilter) else 0
+        except Exception:
+            idx = 0
+        return ROOM_FILTERS[idx] if 0 <= idx < len(ROOM_FILTERS) else "all"
+
+    def set_room_filter(self, filter_key):
+        if hasattr(self, "CboRoomFilter") and self.CboRoomFilter and filter_key in ROOM_FILTERS:
+            self.CboRoomFilter.SelectedIndex = ROOM_FILTERS.index(filter_key)
+        self.refresh_room_list(preserve_selection=True)
+
+    def OnRoomFilterChanged(self, sender, e):
+        self.refresh_room_list(preserve_selection=True)
+
+    def update_step_status(self):
+        """Updates the three workflow step texts (luminaires, room types, results)."""
+        try:
+            t1, t2, t3 = step_status_texts(self.room_models, getattr(self, "project_luminaire_types", None))
+            if hasattr(self, "TxtStepLuminaires") and self.TxtStepLuminaires:
+                self.TxtStepLuminaires.Text = t1
+            if hasattr(self, "TxtStepRooms") and self.TxtStepRooms:
+                self.TxtStepRooms.Text = t2
+            if hasattr(self, "TxtStepResults") and self.TxtStepResults:
+                self.TxtStepResults.Text = t3
+        except Exception as ex:
+            log_warning(u"Status der Arbeitsschritte nicht aktualisiert: {}".format(ex))
+
+    def OnStepLuminairesClick(self, sender, e):
+        if hasattr(self, "TabProjectLuminaires") and self.TabProjectLuminaires:
+            self.TabWorkspace.SelectedItem = self.TabProjectLuminaires
+
+    def OnStepRoomsClick(self, sender, e):
+        missing = any(r.room_type_missing and not r.is_deactivated for r in self.room_models)
+        self.set_room_filter("missing_type" if missing else "all")
+        if hasattr(self, "TabSettings") and self.TabSettings:
+            self.TabWorkspace.SelectedItem = self.TabSettings
+
+    def OnStepResultsClick(self, sender, e):
+        self.refresh_multi_room_grid()
+        if hasattr(self, "TabMultiRoom") and self.TabMultiRoom:
+            self.TabWorkspace.SelectedItem = self.TabMultiRoom
 
     def OnHideDeactivatedChanged(self, sender, e):
         """Filters out deactivated rooms when checked."""
@@ -2534,6 +2591,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                         self.TxtSelectedTypeTitle.Text = u"Keine Leuchten im Modell platziert"
         except Exception as ex:
             self.TxtStatus.Text = u"Hinweis beim Scannen der Leuchtentypen: {}".format(ex)
+        self.update_step_status()
 
     def refresh_project_luminaire_grid(self, preserve_selection=True):
         """Refreshes DgProjectLuminaireTypes ItemsSource while optionally preserving selected row."""
@@ -2551,6 +2609,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.DgProjectLuminaireTypes.ItemsSource = obs
             if preserve_selection and item_to_reselect:
                 self.DgProjectLuminaireTypes.SelectedItem = item_to_reselect
+        self.update_step_status()
 
     def on_project_luminaire_type_toggled(self, type_vm):
         """Called when a user toggles the IsActiveForCalculation checkbox in DgProjectLuminaireTypes."""

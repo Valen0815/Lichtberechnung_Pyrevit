@@ -25,7 +25,7 @@ from core.status import (
     apply_result_summary, room_status, STATUS_MET, STATUS_NOT_MET, STATUS_OUTDATED,
     STATUS_MISSING_TYPE, STATUS_NOT_CALCULATED, STATUS_DEACTIVATED
 )
-from ui.viewmodels import RoomViewModel
+from ui.viewmodels import RoomViewModel, step_status_texts, room_matches_filter
 
 CATALOG = load_catalog(os.path.join(parent_dir, "config", "room_types.json"))
 OFFICE = u"Schreiben, Lesen, Datenverarbeitung (Standard-Büro)"
@@ -134,6 +134,47 @@ class TestRoomStatus(unittest.TestCase):
         self.assertIn(u"2 Hinweise", vm.DisplayIssues)
         self.assertEqual(vm.IssuesVisibility, "Visible")
         self.assertEqual(self._vm().IssuesVisibility, "Collapsed")
+
+
+class TestWorkflowSteps(unittest.TestCase):
+
+    def _rooms(self):
+        def vm(num, **kw):
+            v = RoomViewModel(None, num, u"Raum", num, 20.0, 500.0, u"Norm")
+            for k, val in kw.items():
+                setattr(v, k, val)
+            return v
+        ok = CalculationResult(_room(), _settings(), [], raw_points=[], compute_stats=False)
+        ok.em, ok.u0 = 520.0, 0.7
+        bad = CalculationResult(_room(), _settings(), [], raw_points=[], compute_stats=False)
+        bad.em, bad.u0 = 300.0, 0.7
+        bad.warnings = [u"Hinweis"]
+        old = CalculationResult(_room(), _settings(), [], raw_points=[], compute_stats=False)
+        old.em, old.u0, old.is_outdated = 520.0, 0.7, True
+        off = vm("5")
+        off.IsDeactivated = True
+        return [vm("1", result=ok), vm("2", result=bad), vm("3", result=old),
+                vm("4", room_type_missing=True), off, vm("6")]
+
+    def test_step_texts(self):
+        class _T(object):
+            def __init__(self, assigned, disabled=False):
+                self.IsAssigned, self.is_disabled = assigned, disabled
+        t1, t2, t3 = step_status_texts(self._rooms(), [_T(True), _T(False), _T(False, True)])
+        self.assertEqual(t1, u"2 Typen · ⚠ 1 ohne LDT (Ersatz-Downlight)")
+        self.assertEqual(t2, u"5 Räume · ⚠ 1 ohne Raumtyp")
+        self.assertEqual(t3, u"✓ 1 erfüllt · ✗ 1 nicht erfüllt · 1 veraltet · 2 offen")
+        self.assertEqual(step_status_texts([], [])[0], u"Keine Leuchten im Modell gefunden")
+
+    def test_room_filter(self):
+        rooms = self._rooms()
+        pick = lambda key: [r.Number for r in rooms if room_matches_filter(r, key)]
+        self.assertEqual(len(pick("all")), 6)
+        self.assertEqual(pick("not_met"), ["2"])
+        self.assertEqual(pick("outdated"), ["3"])
+        self.assertEqual(pick("missing_type"), ["4"])
+        self.assertEqual(pick("not_calculated"), ["4", "6"])
+        self.assertEqual(pick("with_notes"), ["2"])
 
 
 class TestFingerprint(unittest.TestCase):

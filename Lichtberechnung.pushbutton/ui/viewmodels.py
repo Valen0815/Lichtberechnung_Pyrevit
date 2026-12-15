@@ -711,3 +711,67 @@ class MultiRoomRowViewModel(System.Object):
         n = len(result_warnings(self.result))
         return str(n) if n else u""
 
+
+
+# ------------------------------------------------------------------------------
+# Arbeitsablauf (PLAN.md 3.1): Status der drei Schritte
+# ------------------------------------------------------------------------------
+
+ROOM_FILTERS = ("all", "not_met", "outdated", "missing_type", "not_calculated", "with_notes")
+
+
+def room_matches_filter(room_vm, filter_key):
+    """Room list filter by status (CboRoomFilter)."""
+    if not filter_key or filter_key == "all":
+        return True
+    code = room_vm.StatusCode
+    if filter_key == "not_met":
+        return code == STATUS_NOT_MET
+    if filter_key == "outdated":
+        return code == STATUS_OUTDATED
+    if filter_key == "missing_type":
+        return code == STATUS_MISSING_TYPE or (room_vm.room_type_missing and not room_vm.is_deactivated)
+    if filter_key == "not_calculated":
+        return code in (STATUS_NOT_CALCULATED, STATUS_MISSING_TYPE)
+    if filter_key == "with_notes":
+        return bool(room_vm.result is not None and result_warnings(room_vm.result))
+    return True
+
+
+def step_status_texts(room_vms, luminaire_type_vms):
+    """
+    Texts for the three workflow steps:
+    (1) luminaire types without photometry, (2) rooms without room type, (3) results.
+    """
+    types = [t for t in (luminaire_type_vms or []) if not getattr(t, "is_disabled", False)]
+    missing_ldt = [t for t in types if not t.IsAssigned]
+    if not types:
+        step1 = u"Keine Leuchten im Modell gefunden"
+    elif missing_ldt:
+        step1 = u"{} Typen · ⚠ {} ohne LDT (Ersatz-Downlight)".format(len(types), len(missing_ldt))
+    else:
+        step1 = u"{} Typen · ✓ alle mit LDT".format(len(types))
+
+    rooms = [r for r in (room_vms or []) if not r.is_deactivated]
+    missing_type = [r for r in rooms if r.room_type_missing]
+    if missing_type:
+        step2 = u"{} Räume · ⚠ {} ohne Raumtyp".format(len(rooms), len(missing_type))
+    else:
+        step2 = u"{} Räume · ✓ alle mit Raumtyp".format(len(rooms))
+
+    counts = {}
+    for r in rooms:
+        code = r.StatusCode
+        counts[code] = counts.get(code, 0) + 1
+    parts = []
+    if counts.get(STATUS_MET):
+        parts.append(u"✓ {} erfüllt".format(counts[STATUS_MET]))
+    if counts.get(STATUS_NOT_MET):
+        parts.append(u"✗ {} nicht erfüllt".format(counts[STATUS_NOT_MET]))
+    if counts.get(STATUS_OUTDATED):
+        parts.append(u"{} veraltet".format(counts[STATUS_OUTDATED]))
+    open_count = counts.get(STATUS_NOT_CALCULATED, 0) + counts.get(STATUS_MISSING_TYPE, 0)
+    if open_count:
+        parts.append(u"{} offen".format(open_count))
+    step3 = u" · ".join(parts) if parts else u"Noch nichts berechnet"
+    return step1, step2, step3

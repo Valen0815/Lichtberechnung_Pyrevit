@@ -53,12 +53,29 @@
             <Setter Property="Background" Value="#E2E8F0"/>
             <Setter Property="Foreground" Value="#334155"/>
         </Style>
+
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style x:Key="StepButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Height" Value="Auto"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <!-- Header bar -->
             <RowDefinition Height="60"/>
+            <!-- Workflow steps -->
+            <RowDefinition Height="Auto"/>
             <!-- Main Content Area -->
             <RowDefinition Height="*"/>
             <!-- Status / Footer bar -->
@@ -77,13 +94,44 @@
                     <TextBlock Text="Punktweise photometrische Beleuchtungsberechnung nach DIN EN 12464-1" FontSize="11" Foreground="#94A3B8"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtHeaderInfo" Text="Revit 2023 | EULUMDAT (LDT) &amp; IES" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,15,0"/>
+                    <TextBlock x:Name="TxtHeaderInfo" Text="DIN EN 12464-1 / ASR A3.4 | EULUMDAT (LDT) &amp; IES" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,15,0"/>
                 </StackPanel>
             </Grid>
         </Border>
 
+        <!-- ARBEITSABLAUF IN 3 SCHRITTEN (Status je Schritt, Klick springt zum Schritt) -->
+        <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="15,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0" x:Name="BtnStepLuminaires" Style="{StaticResource StepButton}" ToolTip="Leuchtentypen des Projekts: LDT/IES-Datei und Lichtstrom zuordnen">
+                    <StackPanel>
+                        <TextBlock Text="① Leuchtentypen: LDT zuordnen" FontWeight="Bold" FontSize="12" Foreground="#0F172A"/>
+                        <TextBlock x:Name="TxtStepLuminaires" Text="–" FontSize="11" Foreground="#64748B"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="2" x:Name="BtnStepRooms" Style="{StaticResource StepButton}" ToolTip="Räume ohne Raumtyp in der Liste anzeigen">
+                    <StackPanel>
+                        <TextBlock Text="② Räume: Raumtyp prüfen" FontWeight="Bold" FontSize="12" Foreground="#0F172A"/>
+                        <TextBlock x:Name="TxtStepRooms" Text="–" FontSize="11" Foreground="#64748B"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="4" x:Name="BtnStepResults" Style="{StaticResource StepButton}" ToolTip="Übersicht aller berechneten Räume und Bericht">
+                    <StackPanel>
+                        <TextBlock Text="③ Berechnen &amp; Bericht" FontWeight="Bold" FontSize="12" Foreground="#0F172A"/>
+                        <TextBlock x:Name="TxtStepResults" Text="–" FontSize="11" Foreground="#64748B"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
         <!-- MAIN CONTENT (Split: Left Room Browser, Right Tabs) -->
-        <Grid Grid.Row="1" Margin="15">
+        <Grid Grid.Row="2" Margin="15">
             <Grid.ColumnDefinitions>
                 <!-- Left: Room list & batch actions -->
                 <ColumnDefinition Width="340" MinWidth="280"/>
@@ -103,7 +151,21 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="1. MEP-Räume auswählen" FontWeight="Bold" FontSize="14" Foreground="#1E293B" Margin="0,0,0,8"/>
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="MEP-Räume" FontWeight="Bold" FontSize="14" Foreground="#1E293B" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" x:Name="CboRoomFilter" Width="150" Height="26" FontSize="12" SelectedIndex="0" ToolTip="Liste nach Status filtern">
+                            <ComboBoxItem Content="Alle Räume"/>
+                            <ComboBoxItem Content="Nicht erfüllt"/>
+                            <ComboBoxItem Content="Veraltet"/>
+                            <ComboBoxItem Content="Raumtyp fehlt"/>
+                            <ComboBoxItem Content="Nicht berechnet"/>
+                            <ComboBoxItem Content="Mit Hinweisen"/>
+                        </ComboBox>
+                    </Grid>
 
                     <!-- Search filter & Hide deactivated -->
                     <Grid Grid.Row="1" Margin="0,0,0,8">
@@ -112,7 +174,7 @@
                             <RowDefinition Height="4"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBox Grid.Row="0" x:Name="TxtSearchRoom"/>
+                        <TextBox Grid.Row="0" x:Name="TxtSearchRoom" ToolTip="Suche nach Raumnummer oder Raumname"/>
                         <CheckBox Grid.Row="2" x:Name="ChkHideDeactivated" Content="Deaktivierte Räume ausblenden" FontSize="11" Foreground="#64748B" ToolTip="Blendet deaktivierte Räume (z. B. Schächte, Hohlräume) aus der Liste aus"/>
                     </Grid>
 
@@ -125,7 +187,7 @@
                         </ListBox.ContextMenu>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Padding="8,6" BorderThickness="0,0,0,1" BorderBrush="#F1F5F9" Opacity="{Binding DisplayOpacity}">
+                                <Border Padding="8,6" BorderThickness="0,0,0,1" BorderBrush="#F1F5F9" Opacity="{Binding DisplayOpacity}" ToolTip="{Binding IssuesTooltip}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -135,7 +197,8 @@
                                         <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsCheckboxEnabled}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="13" Foreground="#0F172A"/>
-                                            <TextBlock Text="{Binding DisplaySubtitle}" FontSize="11" Foreground="#64748B"/>
+                                            <TextBlock Text="{Binding DisplaySubtitle}" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding DisplayIssues}" Visibility="{Binding IssuesVisibility}" FontSize="11" Foreground="#B91C1C" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <Border Grid.Column="2" Background="{Binding StatusBadgeBg}" Padding="6,2" CornerRadius="4" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding StatusBadgeText}" FontSize="10" FontWeight="Bold" Foreground="{Binding StatusBadgeFg}"/>
@@ -170,7 +233,9 @@
 
                     <!-- Main Action Buttons -->
                     <StackPanel Grid.Row="4">
-                        <Button x:Name="BtnCalculate" Content="▶ Berechnung starten" Style="{StaticResource SuccessButton}" Height="38" FontSize="14" Margin="0,0,0,8"/>
+                        <Button x:Name="BtnCalculate" Content="▶ Berechnen (angehakte Räume)" Style="{StaticResource SuccessButton}" Height="38" FontSize="14" Margin="0,0,0,6" ToolTip="Berechnet alle angehakten Räume, ohne Haken den aktiven Raum. Jeder Raum mit den Vorgaben seines Raumtyps."/>
+                        <Button x:Name="BtnCalculateChanged" Content="⟳ Nur geänderte &amp; neue berechnen" Style="{StaticResource SecondaryButton}" Height="32" Margin="0,0,0,6" ToolTip="Liest die Räume (angehakte, sonst alle) neu aus Revit und berechnet nur Räume, deren Geometrie, Leuchten oder Einstellungen sich geändert haben oder die noch nicht berechnet sind."/>
+                        <Button x:Name="BtnCancelCalculation" Content="■ Abbrechen" Style="{StaticResource DangerButton}" Height="32" Margin="0,0,0,8" Visibility="Collapsed" ToolTip="Beendet die Berechnung nach dem laufenden Rechenschritt"/>
                         <Button x:Name="BtnExportPdf" Content="📑 DIN A4 PDF exportieren" Style="{StaticResource PrimaryButton}" Height="34" Margin="0,0,0,6" ToolTip="Exportiert einen druckfertigen Nachweis direkt als DIN A4 PDF"/>
                         <Button x:Name="BtnExportReport" Content="🌐 HTML-Bericht öffnen" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Öffnet die interaktive HTML-Webansicht im Standardbrowser"/>
                     </StackPanel>
@@ -181,7 +246,7 @@
             <TabControl Grid.Column="2" x:Name="TabWorkspace" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
                 
                 <!-- TAB 1: EINSTELLUNGEN -->
-                <TabItem x:Name="TabSettings" Header="Berechnungseinstellungen" FontSize="13" FontWeight="SemiBold">
+                <TabItem x:Name="TabSettings" Header="Raum &amp; Raumtyp" FontSize="13" FontWeight="SemiBold">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20">
                         <StackPanel>
                             <!-- Raum-Zusammenfassung -->
@@ -285,18 +350,17 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Parameter-Grid -->
-                            <TextBlock Text="Rechnerische Parameter" FontWeight="Bold" FontSize="14" Margin="0,0,0,12"/>
-                            
-                            <Grid Margin="0,0,0,20">
+                            <!-- Planungswerte (immer sichtbar) -->
+                            <TextBlock Text="Planungswerte" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
+                            <TextBlock Text="Kommen aus dem Raumtyp und können je Raum angepasst werden („Werte für Raum speichern“)." FontSize="11" Foreground="#64748B" Margin="0,0,0,10"/>
+
+                            <Grid Margin="0,0,0,16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="20"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="12"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="12"/>
                                     <RowDefinition Height="Auto"/>
@@ -319,7 +383,7 @@
                                             <TextBox x:Name="TxtTargetU0" Text="0.60" Margin="0,4,0,2"/>
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock x:Name="TxtTargetSource" Text="Quelle: Standard-Vorgabe" FontSize="11" Foreground="#2563EB"/>
+                                    <TextBlock x:Name="TxtTargetSource" Text="Quelle: Standard-Vorgabe" FontSize="11" Foreground="#2563EB" TextWrapping="Wrap"/>
                                 </StackPanel>
 
                                 <!-- Wartungsfaktor -->
@@ -329,80 +393,89 @@
                                     <TextBlock Text="Standard: 0.80 (saubere Innenräume nach ISO/CIE TS 22012)" FontSize="11" Foreground="#64748B"/>
                                 </StackPanel>
 
-                                <!-- Nutzebene & Randzone -->
+                                <!-- Nutzebene -->
                                 <StackPanel Grid.Row="2" Grid.Column="0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="10"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Höhe Nutzebene [m]:" FontWeight="SemiBold"/>
-                                            <TextBox x:Name="TxtCalcHeight" Text="0.75" Margin="0,4,0,2"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Randzone [m]:" FontWeight="SemiBold"/>
-                                            <TextBox x:Name="TxtWallZone" Text="0.50" Margin="0,4,0,2"/>
-                                        </StackPanel>
-                                    </Grid>
-                                    <CheckBox x:Name="ChkExcludeBorderBand" Content="Randstreifen ausblenden (DIN EN 12464-1)" IsChecked="True" FontSize="11" Foreground="#475569" Margin="0,3,0,0"/>
-                                </StackPanel>
-
-                                <!-- Rasterweite -->
-                                <StackPanel Grid.Row="2" Grid.Column="2">
-                                    <TextBlock Text="Rasterabstand [m]:" FontWeight="SemiBold"/>
-                                    <ComboBox x:Name="CboGridSpacing" SelectedIndex="2">
-                                        <ComboBoxItem Content="Automatisch nach Norm (p-Formel nach EN 12464-1)"/>
-                                        <ComboBoxItem Content="0.25 m (Sehr fein / Detailanalyse)"/>
-                                        <ComboBoxItem Content="0.50 m (Standard DIN EN 12464)"/>
-                                        <ComboBoxItem Content="1.00 m (Grob / Große Hallen)"/>
-                                    </ComboBox>
-                                    <TextBlock Text="Formel: p = 0.2 × 5^log10(d), max. 5000 Punkte" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
-                                </StackPanel>
-
-                                <!-- Indirektberechnung & Patchgröße -->
-                                <StackPanel Grid.Row="4" Grid.Column="0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="1.3*"/>
-                                            <ColumnDefinition Width="10"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Berechnung Indirektlicht:" FontWeight="SemiBold"/>
-                                            <ComboBox x:Name="CboIndirectMethod" SelectedIndex="0" Margin="0,4,0,2">
-                                                <ComboBoxItem Content="Radiosity (Formfaktoren)"/>
-                                                <ComboBoxItem Content="Split-Flux (CIE 52 Schnell)"/>
-                                                <ComboBoxItem Content="Deaktiviert (Nur Direktlicht)"/>
-                                            </ComboBox>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Patchgröße:" FontWeight="SemiBold"/>
-                                            <ComboBox x:Name="CboPatchSize" SelectedIndex="0" Margin="0,4,0,2">
-                                                <ComboBoxItem Content="0.80 m (Standard)"/>
-                                                <ComboBoxItem Content="0.40 m (Fein / Nahfeld)"/>
-                                                <ComboBoxItem Content="1.20 m (Schnell)"/>
-                                            </ComboBox>
-                                        </StackPanel>
-                                    </Grid>
-                                    <TextBlock Text="Mehrfachreflexionen über Decke, Wände und Boden" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    <TextBlock Text="Höhe Nutzebene [m]:" FontWeight="SemiBold"/>
+                                    <TextBox x:Name="TxtCalcHeight" Text="0.75" Margin="0,4,0,2"/>
+                                    <TextBlock Text="0,75 m Tisch · 0,85 m Stehen · 0,00 m Boden (Flure, Treppen)" FontSize="11" Foreground="#64748B"/>
                                 </StackPanel>
 
                                 <!-- Reflexionsgrade -->
-                                <StackPanel Grid.Row="4" Grid.Column="2">
+                                <StackPanel Grid.Row="2" Grid.Column="2">
                                     <TextBlock Text="Reflexionsgrade (Decke / Wand / Boden) [%]:" FontWeight="SemiBold"/>
                                     <TextBox x:Name="TxtReflectances" Text="70 / 50 / 20" Margin="0,4,0,2"/>
                                     <TextBlock Text="Empfehlung nach EN 12464-1: 70–90% / 50–80% / 20–60%" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Rechenverfahren (eingeklappt, normgerechte Standardwerte) -->
+                            <Expander x:Name="ExpAdvancedSettings" IsExpanded="False" Margin="0,0,0,10">
+                                <Expander.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Erweitert: Rechenverfahren" FontWeight="Bold" FontSize="13"/>
+                                        <TextBlock Text="  (Raster, Randzone, Indirektlicht, Patchgröße – Standard ist normgerecht)" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Expander.Header>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="12"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Randzone -->
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Text="Randzone [m]:" FontWeight="SemiBold"/>
+                                        <TextBox x:Name="TxtWallZone" Text="0.50" Margin="0,4,0,2"/>
+                                        <CheckBox x:Name="ChkExcludeBorderBand" Content="Randstreifen ausblenden (DIN EN 12464-1)" IsChecked="True" FontSize="11" Foreground="#475569" Margin="0,3,0,0"/>
+                                    </StackPanel>
+
+                                    <!-- Rasterweite -->
+                                    <StackPanel Grid.Row="0" Grid.Column="2">
+                                        <TextBlock Text="Rasterabstand [m]:" FontWeight="SemiBold"/>
+                                        <ComboBox x:Name="CboGridSpacing" SelectedIndex="2" Margin="0,4,0,2">
+                                            <ComboBoxItem Content="Automatisch nach Norm (p-Formel nach EN 12464-1)"/>
+                                            <ComboBoxItem Content="0.25 m (Sehr fein / Detailanalyse)"/>
+                                            <ComboBoxItem Content="0.50 m (Standard DIN EN 12464)"/>
+                                            <ComboBoxItem Content="1.00 m (Grob / Große Hallen)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Formel: p = 0.2 × 5^log10(d), max. 5000 Punkte" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <!-- Indirektberechnung & Patchgröße -->
+                                    <StackPanel Grid.Row="2" Grid.Column="0">
+                                        <TextBlock Text="Berechnung Indirektlicht:" FontWeight="SemiBold"/>
+                                        <ComboBox x:Name="CboIndirectMethod" SelectedIndex="0" Margin="0,4,0,2">
+                                            <ComboBoxItem Content="Radiosity (Formfaktoren)"/>
+                                            <ComboBoxItem Content="Split-Flux (CIE 52 Schnell)"/>
+                                            <ComboBoxItem Content="Deaktiviert (Nur Direktlicht)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Mehrfachreflexionen über Decke, Wände und Boden" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                        <TextBlock Text="Patchgröße (Radiosity):" FontWeight="SemiBold"/>
+                                        <ComboBox x:Name="CboPatchSize" SelectedIndex="3" Margin="0,4,0,2">
+                                            <ComboBoxItem Content="0.80 m (Standard)"/>
+                                            <ComboBoxItem Content="0.40 m (Fein / Nahfeld)"/>
+                                            <ComboBoxItem Content="1.20 m (Schnell)"/>
+                                            <ComboBoxItem Content="Automatisch (0.80 m, in großen Räumen gröber)"/>
+                                        </ComboBox>
+                                        <TextBlock Text="Automatisch: 0,80 m; große Hallen bis 2,00 m (kürzere Rechenzeit)" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Expander>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
 
                 <!-- TAB 2: ERFASSTE LEUCHTEN IM RAUM -->
-                <TabItem x:Name="TabRoomLuminaires" Header="Leuchten im aktiven Raum" FontSize="13" FontWeight="SemiBold">
+                <TabItem x:Name="TabRoomLuminaires" Header="Leuchten im Raum" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -471,7 +544,7 @@
                 </TabItem>
 
                 <!-- TAB 4: ERGEBNISSE & HEATMAP -->
-                <TabItem x:Name="TabHeatmap" Header="Heatmap &amp; Einzelergebnis" FontSize="13" FontWeight="SemiBold">
+                <TabItem x:Name="TabHeatmap" Header="Ergebnis Raum" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -594,7 +667,7 @@
                 </TabItem>
 
                 <!-- TAB 4: MULTI-ROOM GESAMTÜBERSICHT -->
-                <TabItem x:Name="TabMultiRoom" Header="Multi-Room Übersicht" FontSize="13" FontWeight="SemiBold">
+                <TabItem x:Name="TabMultiRoom" Header="Übersicht &amp; Bericht" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -631,15 +704,24 @@
                                   BorderBrush="#E2E8F0" BorderThickness="1" Background="#FFFFFF" RowHeight="32">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Nr." Binding="{Binding RoomNumber}" Width="65" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Raumname" Binding="{Binding RoomName}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Raumname" Binding="{Binding RoomName}" Width="150" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Raumtyp" Binding="{Binding RoomTypeStr}" Width="150" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Fläche [m²]" Binding="{Binding AreaStr}" Width="80" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Leuchten" Binding="{Binding LumsCount}" Width="65" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Leuchten" Binding="{Binding LumsCount}" Width="60" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Soll Em [lx]" Binding="{Binding TargetStr}" Width="75" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Ist Em [lx]" Binding="{Binding EmStr}" Width="75" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Soll U0" Binding="{Binding TargetU0Str}" Width="60" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Ist U0" Binding="{Binding U0Str}" Width="60" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Decke [lx]" Binding="{Binding CeilingEmStr}" Width="70" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Wand [lx]" Binding="{Binding WallsEmStr}" Width="70" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="UGR" Binding="{Binding UgrStr}" Width="50" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="Hinweise" Width="65" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding IssuesCountStr}" ToolTip="{Binding IssuesStr}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#B45309"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Status" Binding="{Binding StatusStr}" Width="*" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -651,7 +733,7 @@
                 </TabItem>
 
 <!-- TAB 5: PROJEKT-LEUCHTENTYPEN (GLOBAL) -->
-                <TabItem x:Name="TabProjectLuminaires" Header="⚡ Leuchtentypen im Projekt (Global)" FontSize="13" FontWeight="SemiBold">
+                <TabItem x:Name="TabProjectLuminaires" Header="Leuchtentypen (Projekt)" FontSize="13" FontWeight="SemiBold">
                     <Grid Margin="15">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -759,7 +841,7 @@
         </Grid>
 
         <!-- FOOTER / PROGRESS BAR -->
-        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="20,8">
+        <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="20,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
