@@ -20,6 +20,8 @@ except Exception:
         DarkRed = "DarkRed"
         Moccasin = "Moccasin"
         SaddleBrown = "SaddleBrown"
+        LightYellow = "LightYellow"
+        DarkGoldenrod = "DarkGoldenrod"
     Brushes = MockBrushes()
 
     class MockSystem(object):
@@ -27,6 +29,21 @@ except Exception:
             pass
     System = MockSystem()
     _has_wpf = False
+
+
+from core.status import (
+    room_status, status_label, failed_checks, result_warnings, ugr_value, all_requirements_met,
+    STATUS_DEACTIVATED, STATUS_MISSING_TYPE, STATUS_NOT_CALCULATED, STATUS_OUTDATED,
+    STATUS_MET, STATUS_NOT_MET
+)
+
+
+def _visible(flag):
+    """WPF Visibility value (or plain string outside of Revit)."""
+    if _has_wpf:
+        from System.Windows import Visibility
+        return Visibility.Visible if flag else Visibility.Collapsed
+    return "Visible" if flag else "Collapsed"
 
 
 class RoomCategoryItem(System.Object):
@@ -199,31 +216,96 @@ class RoomViewModel(System.Object):
             return u"⚠ Raumtyp fehlt"
         return self.room_type_name or u""
 
+    # ------------------------------------------------------------------
+    # Status (PLAN.md 3.4 / 3.6): eine Definition für Liste, Übersicht, Bericht
+    # ------------------------------------------------------------------
+    @property
+    def StatusCode(self):
+        if self.result is None and self.cached_summary and not self.is_deactivated:
+            summ = self.cached_summary.get("summary") or {}
+            met = summ.get("all_met", self.cached_summary.get("norm_met", self.cached_summary.get("target_met", False)))
+            return STATUS_MET if met else STATUS_NOT_MET
+        return room_status(self.result, self.is_deactivated, self.room_type_missing)
+
+    @property
+    def StatusText(self):
+        return status_label(self.StatusCode)
+
+    @property
+    def _em_value(self):
+        if self.result is not None:
+            return self.result.em
+        if self.cached_summary:
+            return self.cached_summary.get("em", 0.0)
+        return None
+
     @property
     def DisplaySubtitle(self):
-        type_part = u" | {}".format(self.RoomTypeLabel) if self.RoomTypeLabel else u""
-        if self.cached_summary or self.result:
-            em = self.result.em if self.result else self.cached_summary.get("em", 0.0)
-            return u"{:.1f} m² | Em: {:.0f} lx (Soll: {:.0f} lx){}".format(self.room_area, em, self.target_lux, type_part)
-        return u"{:.1f} m² | Soll: {:.0f} lx{}".format(self.room_area, self.target_lux, type_part)
+        parts = [u"{:.1f} m²".format(self.room_area)]
+        if self.RoomTypeLabel:
+            parts.append(self.RoomTypeLabel)
+        em = self._em_value
+        if em is not None:
+            res_part = u"Em {:.0f} / {:.0f} lx".format(em, self.target_lux)
+            if self.result is not None:
+                res_part += u" · U0 {:.2f}".format(self.result.u0)
+                ugr = ugr_value(self.result)
+                if ugr is not None:
+                    res_part += u" · UGR {:.1f}".format(ugr)
+            parts.append(res_part)
+        else:
+            parts.append(u"Soll {:.0f} lx".format(self.target_lux))
+        return u" | ".join(parts)
+
+    @property
+    def IssueLines(self):
+        """Failed requirements first, then notes of the calculation."""
+        if self.result is None or self.is_deactivated:
+            return []
+        lines = [u"✗ " + t for t in failed_checks(self.result)]
+        lines += [u"⚠ " + w for w in result_warnings(self.result)]
+        if getattr(self.result, "is_outdated", False):
+            lines.insert(0, u"Veraltet: Raum, Leuchten oder Einstellungen wurden seit der Berechnung geändert.")
+        return lines
+
+    @property
+    def DisplayIssues(self):
+        if self.result is None or self.is_deactivated:
+            return u""
+        failed = failed_checks(self.result)
+        notes = result_warnings(self.result)
+        parts = []
+        if failed:
+            parts.append(u"✗ " + u"; ".join(failed))
+        if notes:
+            parts.append(u"⚠ {} Hinweis{}".format(len(notes), u"" if len(notes) == 1 else u"e"))
+        return u"  ".join(parts)
+
+    @property
+    def IssuesVisibility(self):
+        return _visible(bool(self.DisplayIssues))
+
+    @property
+    def IssuesTooltip(self):
+        lines = self.IssueLines
+        return u"\n".join(lines) if lines else None
 
     @property
     def _needs_room_type(self):
-        return self.room_type_missing and self.result is None and self.cached_summary is None
+        return self.StatusCode == STATUS_MISSING_TYPE
+
+    _BADGE_COLORS = {
+        STATUS_DEACTIVATED: ("LightGray", "DarkSlateGray"),
+        STATUS_MISSING_TYPE: ("Moccasin", "SaddleBrown"),
+        STATUS_NOT_CALCULATED: ("LightGray", "DarkSlateGray"),
+        STATUS_OUTDATED: ("LightYellow", "DarkGoldenrod"),
+        STATUS_MET: ("LightGreen", "DarkGreen"),
+        STATUS_NOT_MET: ("LightCoral", "DarkRed"),
+    }
 
     @property
     def StatusBadgeBg(self):
-        if self.is_deactivated:
-            return Brushes.LightGray
-        if self.result:
-            is_met = getattr(self.result, "norm_met", self.result.target_met)
-            return Brushes.LightGreen if is_met else Brushes.LightCoral
-        if self.cached_summary:
-            is_met = self.cached_summary.get("norm_met", self.cached_summary.get("target_met", False))
-            return Brushes.LightGreen if is_met else Brushes.LightCoral
-        if self._needs_room_type:
-            return Brushes.Moccasin
-        return Brushes.LightGray
+        return getattr(Brushes, self._BADGE_COLORS.get(self.StatusCode, ("LightGray", "DarkSlateGray"))[0])
 
     @property
     def StatusBadgeColor(self):
@@ -231,33 +313,19 @@ class RoomViewModel(System.Object):
 
     @property
     def StatusBadgeFg(self):
-        if self.is_deactivated:
-            return Brushes.DarkSlateGray
-        if self.result:
-            is_met = getattr(self.result, "norm_met", self.result.target_met)
-            return Brushes.DarkGreen if is_met else Brushes.DarkRed
-        if self.cached_summary:
-            is_met = self.cached_summary.get("norm_met", self.cached_summary.get("target_met", False))
-            return Brushes.DarkGreen if is_met else Brushes.DarkRed
-        if self._needs_room_type:
-            return Brushes.SaddleBrown
-        return Brushes.DarkSlateGray
+        return getattr(Brushes, self._BADGE_COLORS.get(self.StatusCode, ("LightGray", "DarkSlateGray"))[1])
 
     @property
     def StatusBadgeText(self):
-        if self.is_deactivated:
-            return u"Deaktiviert"
-        if self.result is not None:
-            em = self.result.em
-            u0 = self.result.u0
-            return u"{:.0f} lx (U0={:.2f})".format(em, u0)
-        elif self.cached_summary is not None:
-            em = self.cached_summary.get("em", 0.0)
-            u0 = self.cached_summary.get("u0", 0.0)
-            return u"{:.0f} lx (U0={:.2f})".format(em, u0)
-        if self._needs_room_type:
-            return u"Raumtyp fehlt"
-        return u"Nicht berechnet"
+        code = self.StatusCode
+        em = self._em_value
+        if code == STATUS_MET:
+            return u"✓ {:.0f} lx".format(em or 0.0)
+        if code == STATUS_NOT_MET:
+            return u"✗ {:.0f} lx".format(em or 0.0)
+        if code == STATUS_OUTDATED:
+            return u"Veraltet"
+        return status_label(code)
 
     @property
     def IsCalculated(self):
@@ -607,12 +675,39 @@ class MultiRoomRowViewModel(System.Object):
         return u"{:.1f}".format(getattr(self.result, "em_cylindrical", 0.0) or 0.0)
 
     @property
+    def RoomTypeStr(self):
+        return getattr(getattr(self.result, "settings", None), "room_type", None) or u""
+
+    @property
+    def UgrStr(self):
+        ugr = ugr_value(self.result)
+        return u"{:.1f}".format(ugr) if ugr is not None else u"–"
+
+    @property
     def NormComplianceStr(self):
-        is_compliant = getattr(self.result, "norm_met", self.result.target_met)
-        return u"Konform" if is_compliant else u"Nicht konform"
+        return u"Konform" if all_requirements_met(self.result) else u"Nicht konform"
+
+    @property
+    def StatusCode(self):
+        return room_status(self.result)
 
     @property
     def StatusStr(self):
-        is_compliant = getattr(self.result, "norm_met", self.result.target_met)
-        return u"Erfüllt" if is_compliant else u"Nicht erfüllt"
+        code = self.StatusCode
+        failed = failed_checks(self.result)
+        if code == STATUS_NOT_MET and failed:
+            return u"✗ " + u"; ".join(failed)
+        if code == STATUS_MET:
+            return u"✓ Erfüllt"
+        return status_label(code)
+
+    @property
+    def IssuesStr(self):
+        notes = result_warnings(self.result)
+        return u"\n".join(notes)
+
+    @property
+    def IssuesCountStr(self):
+        n = len(result_warnings(self.result))
+        return str(n) if n else u""
 

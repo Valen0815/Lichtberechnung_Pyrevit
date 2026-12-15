@@ -16,6 +16,7 @@ import shutil
 import base64
 import tempfile
 
+from .status import all_requirements_met, failed_checks
 from .templates import (
     NORM_AREAS_TABLE_TEMPLATE,
     SINGLE_ROOM_HTML_TEMPLATE,
@@ -166,6 +167,16 @@ def get_lux_color(lux, e_min, e_max, target_lux):
             return "#{:02x}{:02x}{:02x}".format(r, g, b)
 
     return "#e74c3c"
+
+
+def _status_label(result, is_met):
+    """Status line of a room: all requirements (Em, U0, Wand, Decke, Ez, UGR ...)."""
+    if is_met:
+        return u"Erfüllt (alle Anforderungen)"
+    failed = failed_checks(result)
+    if failed:
+        return u"Nicht erfüllt: " + u"; ".join(failed)
+    return u"Nicht erfüllt"
 
 
 def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=None, flip_x=None, flip_y=None, room_geometry=None):
@@ -399,8 +410,9 @@ def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=
     # Metric Badges top-right
     badge_x = width - 160
     badge_y = 16
-    status_color = "#2ecc71" if result.target_met else "#e74c3c"
-    status_text = u"ERFÜLLT" if result.target_met else u"NICHT ERFÜLLT"
+    status_ok = all_requirements_met(result)
+    status_color = "#2ecc71" if status_ok else "#e74c3c"
+    status_text = u"ERFÜLLT" if status_ok else u"NICHT ERFÜLLT"
 
     svg_parts.append(
         u'<g transform="translate({}, {})">'
@@ -607,13 +619,13 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
     raw_source = getattr(result.settings, "target_source", u"Norm") if result.settings else u"Norm"
     clean_target_source = re.sub(r'^(Quelle:\s*)+', '', raw_source, flags=re.IGNORECASE).strip() or u"Normvorgabe DIN EN 12464-1"
     clean_target_source = clean_source_label(raw_source) or u"Normvorgabe DIN EN 12464-1"
-    is_met = getattr(result, "target_met", False)
+    is_met = all_requirements_met(result)
     u0_val = getattr(result, "u0", 0.0)
     u0_met = (u0_val >= target_u0)
     u0_status_text = u"≥ {:.2f} erfüllt".format(target_u0) if u0_met else u"< {:.2f} nicht erfüllt".format(target_u0)
     u0_status_color = "#16a34a" if u0_met else "#dc2626"
     status_class = "met" if is_met else "not-met"
-    status_label = u"Erfüllt (Em ≥ Soll)" if is_met else u"Nicht erfüllt (Em < Soll)"
+    status_label = _status_label(result, is_met)
 
     luminaires_rows = build_luminaire_table_rows(
         result.luminaires, r_min_x, r_min_y, floor_z, max_rows=None, escape_fn=escape_html
@@ -928,7 +940,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
 
     # Statistics across all rooms
     total_rooms = len(room_results)
-    met_rooms = sum(1 for r in room_results if getattr(r, "norm_met", getattr(r, "target_met", False)))
+    met_rooms = sum(1 for r in room_results if all_requirements_met(r))
     not_met_rooms = total_rooms - met_rooms
     pct_met = (float(met_rooms) / float(total_rooms) * 100.0) if total_rooms > 0 else 0.0
     total_area = sum(getattr(r, "room_area", 0.0) or 0.0 for r in room_results)
@@ -1042,7 +1054,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
             r_num = getattr(r, "room_number", u"")
             r_em = getattr(r, "em", 0.0)
             r_target = getattr(r.settings, "target_illuminance", 500.0)
-            status_sym = u"✓" if getattr(r, "target_met", False) else u"✗"
+            status_sym = u"✓" if all_requirements_met(r) else u"✗"
             toc_rooms_html.append(u"""
             <div class="toc-item toc-subitem">
                 <span class="toc-bullet">{sym}</span>
@@ -1121,7 +1133,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
 
         table_rows = []
         for r in chunk_rooms:
-            is_met = getattr(r, "norm_met", getattr(r, "target_met", False))
+            is_met = all_requirements_met(r)
             st_badge = u'<span class="badge met">ERFÜLLT</span>' if is_met else u'<span class="badge not-met">NICHT ERFÜLLT</span>'
             if not getattr(r, "verification_valid", True):
                 st_badge = u'<span class="badge not-met">NICHT NACHWEISFÄHIG</span>'
@@ -1190,9 +1202,9 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
 
         svg_content = generate_svg_heatmap(r, width=700, height=340, room_geometry=geom)
 
-        is_met = getattr(r, "target_met", False)
+        is_met = all_requirements_met(r)
         status_class = "met" if is_met else "not-met"
-        status_label = u"Erfüllt (Em ≥ Soll)" if is_met else u"Nicht erfüllt (Em < Soll)"
+        status_label = _status_label(r, is_met)
         status_color = "#059669" if is_met else "#dc2626"
 
         lum_rows = build_luminaire_table_rows(

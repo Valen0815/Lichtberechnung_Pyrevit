@@ -364,7 +364,7 @@ class TestModels(unittest.TestCase):
         self.assertIsNone(vm.geometry)
         self.assertEqual(vm.luminaires, [])
         self.assertEqual(vm.DisplayTitle, "1.01 - Büro")
-        self.assertEqual(vm.DisplaySubtitle, "20.0 m² | Soll: 500 lx")
+        self.assertEqual(vm.DisplaySubtitle, "20.0 m² | Soll 500 lx")
         self.assertEqual(vm.StatusBadgeText, "Nicht berechnet")
 
         # Test luminaire properties

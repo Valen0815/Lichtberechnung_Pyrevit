@@ -49,10 +49,14 @@ from core.report import (
     generate_multi_room_html_report, export_multi_room_pdf
 )
 from core.report import clean_source_label
-from core.storage import get_project_storage_info, load_project_cache, save_project_cache
+from core.storage import get_project_storage_info, load_project_cache, save_project_cache, compute_room_fingerprint
 from core.room_types import (
     find_room_type, find_type_by_name, apply_room_type, settings_for_room_type,
     room_type_requirements, norm_row_label, work_posture_for_height
+)
+from core.status import (
+    apply_result_summary, room_status, failed_checks, result_warnings,
+    STATUS_OUTDATED, STATUS_NOT_CALCULATED, STATUS_MISSING_TYPE, STATUS_MET, STATUS_NOT_MET
 )
 from core.logger import log_info, log_warning, log_error, log_debug, get_last_error
 
@@ -74,6 +78,11 @@ PHOTOMETRY_FILE_FILTER = "Photometrie (*.ldt;*.ies)|*.ldt;*.ies|EULUMDAT (*.ldt)
 # ==============================================================================
 # HAUPTFENSTER DER ANWENDUNG
 # ==============================================================================
+
+class CalculationCancelled(Exception):
+    """Raised from the progress callback when the user clicks 'Abbrechen'."""
+    pass
+
 
 class LichtberechnungWindow(forms.WPFWindow):
     def __init__(self):
@@ -103,6 +112,7 @@ class LichtberechnungWindow(forms.WPFWindow):
         self._suppress_selection_event = False
         self._suppress_category_event = False
         self._suppress_deactivate_event = False
+        self._cancel_requested = False
 
         self.load_cache()
         self.load_configurations()
@@ -480,6 +490,10 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.BtnRefreshAndRecalc.Click += self.OnRefreshAndRecalcClick
         if hasattr(self, "BtnReloadModel") and self.BtnReloadModel:
             self.BtnReloadModel.Click += self.OnReloadModelClick
+        if hasattr(self, "BtnCalculateChanged") and self.BtnCalculateChanged:
+            self.BtnCalculateChanged.Click += self.OnCalculateChangedClick
+        if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
+            self.BtnCancelCalculation.Click += self.OnCancelCalculationClick
 
         # Double-click support for quick navigation
         self.LstRooms.MouseDoubleClick += self.OnRoomListDoubleClick
@@ -711,6 +725,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                                 res_obj.view_flip_v = vm.custom_flip_v
                                 res_obj.model_fingerprint = r_dict.get("model_fingerprint")
                                 res_obj.is_outdated = False
+                                # Bewertung (Em, U0, Wand, Decke, UGR ...) und Hinweise wie berechnet
+                                apply_result_summary(res_obj, r_dict.get("summary"))
 
                                 vm.result = res_obj
                                 self.calculation_results[s_id] = res_obj
@@ -1215,8 +1231,11 @@ class LichtberechnungWindow(forms.WPFWindow):
                 else:
                     self.CboIndirectMethod.SelectedIndex = 0
             if hasattr(self, "CboPatchSize") and self.CboPatchSize:
-                ps = float(getattr(cs, "target_patch_size", 0.80) or 0.80)
-                if abs(ps - 0.40) < 0.05:
+                ps = getattr(cs, "target_patch_size", 0.80)
+                ps = 0.80 if ps is None else float(ps)
+                if ps <= 0.0:
+                    self.CboPatchSize.SelectedIndex = 3  # Automatisch
+                elif abs(ps - 0.40) < 0.05:
                     self.CboPatchSize.SelectedIndex = 1
                 elif abs(ps - 1.20) < 0.05:
                     self.CboPatchSize.SelectedIndex = 2
@@ -1530,6 +1549,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             patch_size = 0.40
         elif patch_idx == 2:
             patch_size = 1.20
+        elif patch_idx == 3:
+            patch_size = 0.0  # Automatisch nach Raumgröße (core.radiosity.auto_patch_size)
         else:
             patch_size = 0.80
 
@@ -1662,16 +1683,130 @@ class LichtberechnungWindow(forms.WPFWindow):
             log_error(u"Fehler in OnSaveSettings: {}".format(ex), exc=ex)
             forms.alert(u"Fehler beim Speichern der Raum-Einstellungen:\n{}".format(ex), title="Fehler")
 
+    @staticmethod
+    def _room_label(room_vm):
+        return u"{} {}".format(room_vm.Number or u"", room_vm.Name or u"").strip()
+
+    @staticmethod
+    def _format_room_report(sections, limit=25):
+        """Text for an alert listing rooms per reason."""
+        parts = []
+        for title, rooms in sections:
+            lines = list(rooms[:limit])
+            if len(rooms) > limit:
+                lines.append(u"... und {} weitere".format(len(rooms) - limit))
+            parts.append(u"{}\n  {}".format(title, u"\n  ".join(lines)))
+        return u"\n\n".join(parts)
+
+    def _begin_long_task(self):
+        """Shows progress bar and 'Abbrechen' button."""
+        self._cancel_requested = False
+        self.PbCalculation.Visibility = Visibility.Visible
+        self.PbCalculation.Value = 0
+        if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
+            self.BtnCancelCalculation.Visibility = Visibility.Visible
+            self.BtnCancelCalculation.IsEnabled = True
+        for name in ("BtnCalculate", "BtnCalculateChanged"):
+            btn = getattr(self, name, None)
+            if btn is not None:
+                btn.IsEnabled = False
+
+    def _end_long_task(self):
+        self.PbCalculation.Value = 100
+        self.PbCalculation.Visibility = Visibility.Collapsed
+        if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
+            self.BtnCancelCalculation.Visibility = Visibility.Collapsed
+        for name in ("BtnCalculate", "BtnCalculateChanged"):
+            btn = getattr(self, name, None)
+            if btn is not None:
+                btn.IsEnabled = True
+
+    def OnCancelCalculationClick(self, sender, e):
+        """Stops the running calculation at the next progress step."""
+        self._cancel_requested = True
+        self.TxtStatus.Text = u"Abbruch angefordert – laufender Rechenschritt wird beendet..."
+        if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
+            self.BtnCancelCalculation.IsEnabled = False
+
+    def check_for_changes(self, rooms):
+        """
+        Reads the rooms again from Revit and compares each stored result with the current
+        state (geometry, luminaires, photometry, settings of its room type). Marks changed
+        results as outdated. Returns the rooms that need a calculation (changed or never
+        calculated); rooms without room type or geometry are left out.
+        """
+        self.all_fixtures_elements = None
+        self.cached_fixture_tuples = None
+        ui_settings = self.get_current_settings()
+        need = []
+        total = max(1, len(rooms))
+        for idx, room_vm in enumerate(rooms):
+            if room_vm.is_deactivated:
+                continue
+            if self._cancel_requested:
+                break
+            self.TxtStatus.Text = u"Prüfe Änderungen: Raum {} von {} ({})...".format(idx + 1, len(rooms), room_vm.Name)
+            self.PbCalculation.Value = int(100.0 * idx / total)
+            try:
+                System.Windows.Forms.Application.DoEvents()
+            except Exception:
+                pass
+            room_vm.is_loaded = False
+            room_vm.geometry = None
+            room_vm.luminaires = []
+            self.ensure_room_loaded(room_vm)
+            if not room_vm.geometry or getattr(room_vm.geometry, "area", 0) <= 0:
+                continue
+            for lum in room_vm.luminaires or []:
+                lum.is_disabled = self.is_type_disabled(lum.family_name, lum.type_name)
+            settings = self.build_settings_for_room(room_vm, ui_settings)
+            if settings is None:
+                continue
+            if room_vm.result is None:
+                need.append(room_vm)
+                continue
+            current_fp = compute_room_fingerprint(room_vm.geometry, room_vm.luminaires, settings)
+            changed = current_fp != getattr(room_vm.result, "model_fingerprint", None)
+            room_vm.result.is_outdated = changed
+            if changed:
+                need.append(room_vm)
+        return need
+
+    def OnCalculateChangedClick(self, sender, e):
+        """Calculates only rooms that changed since their last calculation or were never calculated."""
+        rooms = self.checked_rooms() or [r for r in self.room_models if not r.is_deactivated]
+        if not rooms:
+            forms.alert(u"Keine aktiven Räume vorhanden.", title=u"Nichts zu berechnen")
+            return
+        self._begin_long_task()
+        try:
+            need = self.check_for_changes(rooms)
+        finally:
+            self._end_long_task()
+        self.refresh_room_list(preserve_selection=True)
+        if self._cancel_requested:
+            self.TxtStatus.Text = u"Prüfung abgebrochen."
+            return
+        if not need:
+            self.TxtStatus.Text = u"Alle {} geprüften Ergebnisse sind aktuell.".format(len(rooms))
+            forms.alert(u"Alle Ergebnisse sind aktuell. Es muss nichts neu berechnet werden.", title=u"Aktuell")
+            return
+        self.OnCalculateClick(None, None, target_rooms=need)
+
+    def checked_rooms(self):
+        """Checked, active rooms (restricted to the search filter, if any)."""
+        search = (self.TxtSearchRoom.Text or "").strip().lower()
+        rooms = [r for r in self.room_models if r.IsSelected and not r.is_deactivated]
+        if search:
+            rooms = [r for r in rooms if search in r.Name.lower() or search in r.Number.lower()]
+        return rooms
+
     def OnCalculateClick(self, sender, e, target_rooms=None):
         """Executes photometric calculation for selected rooms (or active room)."""
         if target_rooms is not None:
             selected_rooms = list(target_rooms)
         else:
-            search = (self.TxtSearchRoom.Text or "").strip().lower()
-            if search:
-                selected_rooms = [r for r in self.room_models if r.IsSelected and not r.is_deactivated and (search in r.Name.lower() or search in r.Number.lower())]
-            else:
-                selected_rooms = [r for r in self.room_models if r.IsSelected and not r.is_deactivated]
+            selected_rooms = self.checked_rooms()
 
             # Fallback: if no checkbox checked, calculate active room
             if not selected_rooms and self.active_room_vm:
@@ -1692,15 +1827,20 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.active_room_vm.custom_settings = settings
             self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
 
-        self.PbCalculation.Visibility = Visibility.Visible
-        self.PbCalculation.Value = 0
+        self._begin_long_task()
 
         total = len(selected_rooms)
         calculated_count = 0
         skipped_no_type = []
+        skipped_no_geometry = []
+        failed_rooms = []
+        cancelled = False
         for idx, room_vm in enumerate(selected_rooms):
             if room_vm.is_deactivated:
                 continue
+            if self._cancel_requested:
+                cancelled = True
+                break
 
             self.TxtStatus.Text = u"Berechne Raum {} von {} ({})...".format(idx + 1, total, room_vm.Name)
             self.PbCalculation.Value = int((float(idx) / total) * 100)
@@ -1710,6 +1850,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
             if not room_vm.geometry or getattr(room_vm.geometry, "area", 0) <= 0:
                 self.TxtStatus.Text = u"Raum '{}' hat keine berechenbare Geometrie und wird übersprungen.".format(room_vm.Name)
+                skipped_no_geometry.append(self._room_label(room_vm))
                 continue
 
             # Ensure luminaire disabled state is up to date with project settings
@@ -1720,7 +1861,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             # Room specific settings (Raumtyp-Anforderungen je Raum, nicht die des aktiven Raums)
             room_settings = self.build_settings_for_room(room_vm, settings)
             if room_settings is None:
-                skipped_no_type.append(u"{} {}".format(room_vm.Number, room_vm.Name).strip())
+                skipped_no_type.append(self._room_label(room_vm))
                 continue
 
             def _calc_progress(sub_pct, msg):
@@ -1734,6 +1875,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                     System.Windows.Forms.Application.DoEvents()
                 except Exception:
                     pass
+                if self._cancel_requested:
+                    raise CalculationCancelled()
 
             try:
                 result = LightingEngine.calculate(
@@ -1755,20 +1898,28 @@ class LichtberechnungWindow(forms.WPFWindow):
 
                 self.calculation_results[room_vm.Id] = result
                 calculated_count += 1
+            except CalculationCancelled:
+                cancelled = True
+                break
             except Exception as calc_err:
                 log_error(u"Fehler bei Berechnung von Raum '{}': {}".format(room_vm.Name, calc_err), exc=calc_err)
                 self.TxtStatus.Text = u"Fehler bei Berechnung von Raum '{}': {}".format(room_vm.Name, calc_err)
+                failed_rooms.append(u"{}: {}".format(self._room_label(room_vm), calc_err))
 
-        self.PbCalculation.Value = 100
-        self.PbCalculation.Visibility = Visibility.Collapsed
-        self.TxtStatus.Text = u"Berechnung abgeschlossen für {} Raum/Räume.".format(calculated_count)
+        self._end_long_task()
+        self.TxtStatus.Text = u"Berechnung {} für {} Raum/Räume.".format(
+            u"abgebrochen" if cancelled else u"abgeschlossen", calculated_count)
         if skipped_no_type:
-            self.TxtStatus.Text += u" {} Raum/Räume ohne Raumtyp übersprungen.".format(len(skipped_no_type))
-            forms.alert(
-                u"Folgende Räume wurden nicht berechnet, weil kein Raumtyp zugeordnet ist:\n\n{}\n\n"
-                u"Bitte Raum auswählen, Kategorie und Raumtyp wählen und 'Übernehmen' klicken.".format(
-                    u"\n".join(skipped_no_type[:30]) + (u"\n..." if len(skipped_no_type) > 30 else u"")),
-                title="Raumtyp fehlt")
+            self.TxtStatus.Text += u" {} ohne Raumtyp übersprungen.".format(len(skipped_no_type))
+        report = []
+        if failed_rooms:
+            report.append((u"Fehler bei der Berechnung (Details im Protokoll):", failed_rooms))
+        if skipped_no_type:
+            report.append((u"Kein Raumtyp zugeordnet (Raum auswählen, Raumtyp wählen, 'Werte übernehmen'):", skipped_no_type))
+        if skipped_no_geometry:
+            report.append((u"Keine berechenbare Geometrie (Raum nicht platziert oder nicht umschlossen):", skipped_no_geometry))
+        if report:
+            forms.alert(self._format_room_report(report), title=u"Nicht alle Räume berechnet")
 
         # Update Multi-Room Grid according to active export scope
         self.refresh_multi_room_grid()

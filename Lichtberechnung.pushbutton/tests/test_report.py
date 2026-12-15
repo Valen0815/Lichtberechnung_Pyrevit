@@ -338,8 +338,11 @@ class TestReport(unittest.TestCase):
         self.assertEqual(vm.CeilingEmStr, "85.0")
         self.assertEqual(vm.WallsEmStr, "120.0")
         self.assertEqual(vm.CylindricalEmStr, "145.0")
-        self.assertEqual(vm.NormComplianceStr, "Konform")
-        self.assertEqual(vm.StatusStr, "Erfüllt")
+        # Status kommt aus der Bewertung aller Anforderungen (core.status), nicht aus norm_met:
+        # der Testraum erreicht Em 139 lx bei Soll 500 lx
+        self.assertEqual(vm.NormComplianceStr, "Nicht konform")
+        self.assertTrue(vm.StatusStr.startswith(u"✗ Em 139 < 500"))
+        self.assertEqual(vm.RoomTypeStr, self.result.settings.room_type)
 
 
 if __name__ == "__main__":

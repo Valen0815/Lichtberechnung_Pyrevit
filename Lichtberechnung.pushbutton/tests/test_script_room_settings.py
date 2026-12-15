@@ -9,6 +9,7 @@ Logik, mit der "Alle berechnen" jedem Raum seinen Raumtyp und seine Anforderunge
 zuordnet, statt die Einstellungen des gerade geöffneten Raums zu übernehmen.
 """
 
+import copy
 import os
 import sys
 import types
@@ -128,6 +129,7 @@ def _stub_modules(alerts):
 
 
 ALERTS = []
+MODEL = {}
 _patcher = None
 script = None
 
@@ -167,7 +169,12 @@ def _make_window():
 
         # Revit / Dateisystem / Darstellung ausblenden
         def ensure_room_loaded(self, room_vm):
-            pass
+            # "Revit-Modell" des Tests: MODEL[room_id] = (geometry, luminaires)
+            if room_vm.geometry is None and room_vm.Id in MODEL:
+                geo, lums = MODEL[room_vm.Id]
+                room_vm.geometry = geo
+                room_vm.luminaires = [copy.copy(l) for l in lums]
+            room_vm.is_loaded = True
 
         def save_cache(self, force=False):
             self.saved = True
@@ -223,6 +230,7 @@ def _room(name, number, target_lux=500.0, source=u"Standard"):
     vm.geometry = geo
     vm.luminaires = lums
     vm.is_loaded = True
+    MODEL[vm.Id] = (geo, lums)
     return vm
 
 
@@ -353,9 +361,60 @@ class TestCalculateAll(unittest.TestCase):
         self.assertEqual(office.saved_subcategory_name, OFFICE)
         self.assertEqual(corridor.saved_subcategory_name, CORRIDOR)
         self.assertAlmostEqual(corridor.target_lux, 100.0)
-        self.assertTrue(any(t == "Raumtyp fehlt" and u"Raum 7" in m for m, t in ALERTS))
+        self.assertTrue(any(u"Kein Raumtyp" in m and u"Raum 7" in m for m, _t in ALERTS))
         self.assertIn(u"ohne Raumtyp", w.TxtStatus.Text)
         self.assertIs(w.displayed, office.result)
+
+
+class TestCalculateChangedAndCancel(unittest.TestCase):
+
+    def setUp(self):
+        del ALERTS[:]
+        self.w = _make_window()
+        self.office = _room(u"Büro", "3.01")
+        self.corridor = _room(u"Flur", "3.02")
+        self.w.room_models = [self.office, self.corridor]
+        self.w.active_room_vm = self.office
+        _select_type(self.w, OFFICE)
+
+    def test_only_changed_rooms_are_recalculated(self):
+        w = self.w
+        w.OnCalculateChangedClick(None, None)          # nichts berechnet -> beide rechnen
+        first_office = self.office.result
+        first_corr = self.corridor.result
+        self.assertIsNotNone(first_office)
+        self.assertIsNotNone(first_corr)
+
+        del ALERTS[:]
+        w.OnCalculateChangedClick(None, None)          # nichts geändert
+        self.assertIs(self.office.result, first_office)
+        self.assertIs(self.corridor.result, first_corr)
+        self.assertTrue(any(t == u"Aktuell" for _m, t in ALERTS))
+
+        # Leuchte im Flur im "Modell" gedreht -> nur der Flur wird neu berechnet
+        geo, lums = MODEL[self.corridor.Id]
+        lums[0].rotation = 45.0
+        w.OnCalculateChangedClick(None, None)
+        self.assertIs(self.office.result, first_office)
+        self.assertIsNot(self.corridor.result, first_corr)
+        self.assertFalse(self.corridor.result.is_outdated)
+
+    def test_cancel_stops_calculation(self):
+        w = self.w
+        forms_app = script.System.Windows.Forms.Application
+        original = forms_app.DoEvents
+
+        def _click_cancel():
+            w.OnCancelCalculationClick(None, None)
+        forms_app.DoEvents = _click_cancel
+        try:
+            w.OnCalculateClick(None, None, target_rooms=[self.office, self.corridor])
+        finally:
+            forms_app.DoEvents = original
+        self.assertIsNone(self.office.result)
+        self.assertIsNone(self.corridor.result)
+        self.assertIn(u"abgebrochen", w.TxtStatus.Text)
+        self.assertTrue(w.BtnCalculate.IsEnabled)
 
 
 if __name__ == "__main__":

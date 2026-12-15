@@ -159,23 +159,44 @@ def load_project_cache(cache_file_path, storage_dir=None, legacy_file=None):
     return type_ldt_mapping, type_flux_mapping, calculation_cache, loaded, need_migration_save, disabled_luminaire_types, type_datasheet_mapping, cover_3d_view
 
 
+# Einstellungen, die das Rechenergebnis oder die Bewertung beeinflussen
+FINGERPRINT_SETTINGS = (
+    "target_illuminance", "target_u0", "calc_height", "grid_spacing",
+    "maintenance_factor", "rho_ceiling", "rho_walls", "rho_floor", "wall_zone_offset",
+    "exclude_border_band", "include_interreflections", "indirect_method", "target_patch_size",
+    "room_type", "norm_table_row", "normative_profile", "work_posture", "compare_profiles",
+    "target_em_wall", "target_em_ceiling", "target_em_cylindrical",
+)
+FINGERPRINT_VERSION = "2"
+
+
+def _fp_value(v):
+    if isinstance(v, float):
+        return "{:.4f}".format(v)
+    return u"{}".format(v)
+
+
 def compute_room_fingerprint(room_geometry, luminaires, settings=None):
     """
-    Computes a deterministic hash fingerprint representing the geometric and luminaire
-    state of a room at calculation time (Item 5).
-    If the room boundary, luminaire positions, count, types, or flux change,
-    this fingerprint changes.
+    Deterministic fingerprint of everything a room result depends on: room boundary and
+    height, luminaire position / orientation / mounting / photometry, and the settings
+    that change calculation or evaluation. A stored result whose fingerprint differs from
+    the current state is shown as 'veraltet'.
     """
-    components = []
+    components = [FINGERPRINT_VERSION]
 
     if room_geometry:
-        components.append(str(round(getattr(room_geometry, "area", 0.0), 2)))
-        components.append(str(round(getattr(room_geometry, "height", 0.0), 2)))
-        components.append(str(round(getattr(room_geometry, "level_elevation", 0.0), 2)))
+        components.append("{:.2f}".format(getattr(room_geometry, "area", 0.0) or 0.0))
+        components.append("{:.3f}".format(getattr(room_geometry, "height", 0.0) or 0.0))
+        components.append("{:.3f}".format(getattr(room_geometry, "level_elevation", 0.0) or 0.0))
         poly = getattr(room_geometry, "outer_boundary", []) or []
         components.append(str(len(poly)))
-        for pt in poly[:8]:
-            components.append("{:.2f},{:.2f}".format(pt[0], pt[1]))
+        for pt in poly:
+            components.append("{:.3f},{:.3f}".format(pt[0], pt[1]))
+        for hole in getattr(room_geometry, "inner_boundaries", None) or []:
+            components.append("H{}".format(len(hole)))
+            for pt in hole:
+                components.append("{:.3f},{:.3f}".format(pt[0], pt[1]))
 
     if luminaires:
         sorted_lums = sorted(luminaires, key=lambda l: str(getattr(l, "id", "")))
@@ -183,19 +204,32 @@ def compute_room_fingerprint(room_geometry, luminaires, settings=None):
             if getattr(lum, "is_disabled", False):
                 continue
             components.append(str(getattr(lum, "id", "")))
-            components.append("{:.2f},{:.2f},{:.2f}".format(lum.x, lum.y, lum.z))
-            components.append(str(getattr(lum, "family_name", "")))
-            components.append(str(getattr(lum, "type_name", "")))
-            components.append(str(getattr(lum, "luminous_flux", 0.0)))
-            components.append(str(getattr(lum, "photometric_file", "")))
+            components.append("{:.3f},{:.3f},{:.3f}".format(lum.x, lum.y, lum.z))
+            components.append(u"{}".format(getattr(lum, "family_name", "")))
+            components.append(u"{}".format(getattr(lum, "type_name", "")))
+            components.append(_fp_value(getattr(lum, "luminous_flux", 0.0)))
+            components.append(u"{}".format(getattr(lum, "photometric_file", "")))
+            photo = getattr(lum, "photometric_data", None)
+            components.append(_fp_value(getattr(photo, "luminous_flux", None)) if photo is not None else "-")
+            components.append(_fp_value(float(getattr(lum, "rotation", 0.0) or 0.0)))
+            components.append(_fp_value(float(getattr(lum, "tilt", 0.0) or 0.0)))
+            components.append(u"{}".format(getattr(lum, "mounting", "")))
+            components.append(_fp_value(float(getattr(lum, "suspension_distance", 0.0) or 0.0)))
+            matrix = getattr(lum, "rotation_matrix", None)
+            if matrix is not None:
+                try:
+                    components.append(";".join("{:.3f}".format(float(v)) for row in matrix for v in row))
+                except Exception:
+                    components.append(u"{}".format(matrix))
 
     if settings:
-        components.append(str(getattr(settings, "target_illuminance", 500.0)))
-        components.append(str(getattr(settings, "calc_height", 0.75)))
-        components.append(str(getattr(settings, "grid_spacing", 0.50)))
-        components.append(str(getattr(settings, "maintenance_factor", 0.80)))
+        for key in FINGERPRINT_SETTINGS:
+            components.append(u"{}={}".format(key, _fp_value(getattr(settings, key, None))))
+        grid_profile = getattr(settings, "grid_profile", None)
+        if grid_profile is not None:
+            components.append(u"gcs={}".format(_fp_value(getattr(grid_profile, "custom_spacing", None))))
 
-    raw_str = "|".join(components)
+    raw_str = u"|".join(components)
     try:
         return hashlib.md5(raw_str.encode("utf-8")).hexdigest()[:12]
     except Exception:
@@ -303,6 +337,11 @@ def serialize_room_vm(vm):
                 getattr(vm.result, "settings", None) or getattr(vm, "custom_settings", None)
             )
         res_dict["model_fingerprint"] = fp
+        try:
+            from core.status import result_summary
+            res_dict["summary"] = result_summary(vm.result)
+        except Exception as ex:
+            log_info(u"Bewertung für Raum {} nicht gespeichert: {}".format(s_id, ex))
         room_entry["model_fingerprint"] = fp
         room_entry["result"] = res_dict
         room_entry["em"] = res_dict["em"]

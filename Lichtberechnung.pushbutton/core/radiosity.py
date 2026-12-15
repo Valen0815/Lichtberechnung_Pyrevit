@@ -219,6 +219,29 @@ def edge_overlap_3d(seg1, seg2):
     return max(0.0, t_max - t_min)
 
 
+AUTO_PATCH_MIN = 0.80
+AUTO_PATCH_MAX = 2.00
+AUTO_PATCH_TARGET_COUNT = 1200
+
+
+def auto_patch_size(room_geometry):
+    """
+    Patch size for 'Automatisch': the standard 0.80 m for normal rooms; in large rooms
+    the patch is enlarged so that about AUTO_PATCH_TARGET_COUNT patches result (the form
+    factor matrix grows with the square of the patch count), capped at 2.00 m.
+    """
+    area = float(getattr(room_geometry, "area", 0.0) or 0.0)
+    height = float(getattr(room_geometry, "height", 0.0) or 0.0)
+    perimeter = getattr(room_geometry, "perimeter", None)
+    if not perimeter:
+        poly = getattr(room_geometry, "outer_boundary", None) or []
+        perimeter = sum(math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1])
+                        for i in range(len(poly)))
+    surface = 2.0 * area + float(perimeter) * height
+    size = math.sqrt(surface / float(AUTO_PATCH_TARGET_COUNT)) if surface > 0 else AUTO_PATCH_MIN
+    return round(min(AUTO_PATCH_MAX, max(AUTO_PATCH_MIN, size)), 2)
+
+
 def discretize_prismatic_room(room_geometry, target_patch_size=0.80,
                                 rho_floor=0.20, rho_ceiling=0.70, rho_walls=0.50,
                                 openings=None):
@@ -612,12 +635,16 @@ def solve_radiosity_system(F, e_dir_vec, rho_vec, method="auto"):
     return e_curr, exitance_vec
 
 
-def compute_radiosity_indirect_on_points(points, patches, outer_boundary, is_convex=False):
+def compute_radiosity_indirect_on_points(points, patches, outer_boundary, is_convex=None):
     """
     CLASSIFICATION: FACHLICH-STANDARD (Indirektberechnung auf Nutzebene)
     Computes E_ind(P) = sum_j F_{P->j} * M_j for each calculation point.
     Includes near-field sub-patching to eliminate point-source singularity.
+    is_convex=None: determined from the room outline. In a convex prismatic room every
+    patch is visible from every point, so the (expensive) occlusion test is skipped.
     """
+    if is_convex is None:
+        is_convex = is_polygon_convex(outer_boundary)
     n_patches = len(patches)
     e_ind_results = []
 
@@ -703,6 +730,8 @@ class RadiosityEngine(object):
         5. Evaluation of indirect illuminance onto working plane calculation points
         """
         patch_size = getattr(settings, "target_patch_size", 0.80)
+        if not patch_size or float(patch_size) <= 0.0:
+            patch_size = auto_patch_size(room_geometry)
         rho_floor = getattr(settings, "rho_floor", 0.20)
         rho_ceiling = getattr(settings, "rho_ceiling", 0.70)
         rho_walls = getattr(settings, "rho_walls", 0.50)
