@@ -66,7 +66,8 @@ from core.status import (
 from core.logger import log_info, log_warning, log_error, log_debug, get_last_error
 
 from revit_adapter.common import (
-    get_element_id_int, extract_project_information, export_view_to_image
+    get_element_id_int, extract_project_information, export_view_to_image, is_same_document,
+    is_document_open,
 )
 from revit_adapter.space_extractor import SpaceExtractor, get_level_elevation_ft
 from revit_adapter.fixture_extractor import FixtureExtractor
@@ -98,6 +99,15 @@ class LichtberechnungWindow(forms.WPFWindow):
         forms.WPFWindow.__init__(self, xaml_path)
 
         self.doc = revit.doc
+        # Das Fenster gehört fest zu diesem Modell (PLAN.md 4.3)
+        self.doc_path = getattr(self.doc, "PathName", "") if self.doc else ""
+        self.doc_title = getattr(self.doc, "Title", "") if self.doc else ""
+        self._doc_closed_reported = False
+        try:
+            if self.doc_title:
+                self.Title = u"Lichtberechnung – {}".format(self.doc_title)
+        except Exception:
+            pass
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
         self.tool_settings = load_tool_settings(cur_dir)
         self.ldt_library = LdtLibrary(self.storage_dir, cur_dir, self.tool_settings)
@@ -134,6 +144,26 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.scan_project_luminaire_types()
 
         self.Closed += self.OnWindowClosed
+        try:
+            self.Activated += self.OnWindowActivated
+        except Exception:
+            pass
+
+    def OnWindowActivated(self, sender, e):
+        """Model closed while the window was open: save and close the window."""
+        if self._doc_closed_reported or is_document_open(self.doc):
+            return
+        self._doc_closed_reported = True
+        forms.alert(u"Das Modell '{}' wurde geschlossen. Die Projektdaten werden gespeichert und das "
+                    u"Fenster geschlossen.".format(self.doc_title), title=u"Lichtberechnung")
+        try:
+            self.Close()
+        except Exception:
+            pass
+
+    def belongs_to(self, doc):
+        """True if this window works on doc (and its model is still open)."""
+        return is_document_open(self.doc) and is_same_document(self.doc, doc)
 
     def OnWindowClosed(self, sender, e):
         global _active_window
@@ -218,7 +248,9 @@ class LichtberechnungWindow(forms.WPFWindow):
                 except Exception:
                     pass
 
-            doc_path = getattr(self.doc, "PathName", "") if self.doc else ""
+            doc_path = getattr(self, "doc_path", "")
+            if not doc_path and is_document_open(self.doc):
+                doc_path = getattr(self.doc, "PathName", "")
             proj_name = getattr(self, "project_name", "Revit Modell")
 
             valid_ids = [r.Id for r in self.room_models] if self.room_models else None
@@ -2502,14 +2534,23 @@ class LichtberechnungWindow(forms.WPFWindow):
             forms.alert(u"Bitte wählen Sie zuerst einen Raum aus.", title=u"Kein Raum gewählt")
             return
 
-        try:
-            uidoc = revit.uidoc
-            if not uidoc:
-                forms.alert(u"Kein aktives Revit-Dokumentfenster gefunden.", title=u"Hinweis")
-                return
+        self.select_and_show(vm.space_elem.Id,
+                             u"Raum '{}' (ID {}) in Revit ausgewählt und herangezoomt.".format(vm.Name, vm.Id))
 
+    def select_and_show(self, elem_id, done_text):
+        """
+        Selects an element and zooms to it. Runs in the Revit API context
+        (ExternalEvent, PLAN.md 4.1) and only in the model of this window.
+        """
+        doc = self.doc
+
+        def _show(uiapp):
+            uidoc = uiapp.ActiveUIDocument if uiapp is not None else revit.uidoc
+            if not uidoc:
+                return u"Kein aktives Revit-Dokumentfenster gefunden."
+            if doc is not None and not is_same_document(uidoc.Document, doc):
+                return u"Im aktiven Revit-Fenster ist ein anderes Modell geöffnet."
             from System.Collections.Generic import List
-            elem_id = vm.space_elem.Id
             id_list = List[DB.ElementId]()
             id_list.Add(elem_id)
             uidoc.Selection.SetElementIds(id_list)
@@ -2520,9 +2561,15 @@ class LichtberechnungWindow(forms.WPFWindow):
                     uidoc.ShowElements(elem_id)
                 except Exception:
                     pass
-            self.TxtStatus.Text = u"Raum '{}' (ID {}) in Revit ausgewählt und herangezoomt.".format(vm.Name, vm.Id)
-        except Exception as ex:
-            self.TxtStatus.Text = u"Hinweis zu Modellauswahl: {}".format(ex)
+            return done_text
+
+        def _done(text, error):
+            if error is not None:
+                self.TxtStatus.Text = u"Hinweis zu Modellauswahl: {}".format(error)
+            elif text:
+                self.TxtStatus.Text = text
+
+        self.revit_actions.run(_show, _done)
 
     def OnShowLuminaireInModelClick(self, sender, e):
         """Selects and zooms to selected luminaire in Revit."""
@@ -2544,35 +2591,16 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         lum = selected_lum_vm.luminaire
         try:
-            uidoc = revit.uidoc
-            if not uidoc:
-                return
-
-            from System.Collections.Generic import List
-            try:
-                int_id = int(lum.id)
-            except Exception:
-                int_id = None
-
-            if int_id is None:
-                return
-
+            int_id = int(lum.id)
+        except Exception:
+            return
+        try:
             elem_id = DB.ElementId(int_id)
-            id_list = List[DB.ElementId]()
-            id_list.Add(elem_id)
-            uidoc.Selection.SetElementIds(id_list)
-            try:
-                uidoc.ShowElements(id_list)
-            except Exception:
-                try:
-                    uidoc.ShowElements(elem_id)
-                except Exception:
-                    pass
-            self.TxtStatus.Text = u"Leuchte ID {} ('{}', Typ '{}') in Revit ausgewählt.".format(
-                int_id, lum.family_name, lum.type_name
-            )
         except Exception as ex:
             self.TxtStatus.Text = u"Hinweis zu Leuchtenauswahl: {}".format(ex)
+            return
+        self.select_and_show(elem_id, u"Leuchte ID {} ('{}', Typ '{}') in Revit ausgewählt.".format(
+            int_id, lum.family_name, lum.type_name))
 
     def OnRefreshActiveRoomClick(self, sender, e):
         """Re-reads room geometry and luminaires from Revit."""
@@ -3188,27 +3216,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             forms.alert(u"Kein platziertes Exemplar dieses Typs im Modell auffindbar.", title=u"Nicht gefunden")
             return
 
-        try:
-            uidoc = revit.uidoc
-            if not uidoc:
-                return
-
-            from System.Collections.Generic import List
-            id_list = List[DB.ElementId]()
-            id_list.Add(elem_id)
-            uidoc.Selection.SetElementIds(id_list)
-            try:
-                uidoc.ShowElements(id_list)
-            except Exception:
-                try:
-                    uidoc.ShowElements(elem_id)
-                except Exception:
-                    pass
-            self.TxtStatus.Text = u"Leuchtentyp '{} : {}' (Exemplar ID {}) in Revit ausgewählt.".format(
-                selected_type_vm.FamilyName, selected_type_vm.TypeName, elem_id
-            )
-        except Exception as ex:
-            self.TxtStatus.Text = u"Hinweis zu Modellauswahl: {}".format(ex)
+        self.select_and_show(elem_id, u"Leuchtentyp '{} : {}' (Exemplar ID {}) in Revit ausgewählt.".format(
+            selected_type_vm.FamilyName, selected_type_vm.TypeName, get_element_id_int(elem_id)))
 
     def OnScanProjectLuminairesClick(self, sender, e):
         """Forces a fresh re-scan of all fixtures across the entire model."""
@@ -3367,17 +3376,28 @@ class LichtberechnungWindow(forms.WPFWindow):
         pdf_file = os.path.join(reports_dir, u"{}_Beleuchtungsberechnung.pdf".format(safe_proj_name))
         html_file = os.path.join(reports_dir, u"{}_Beleuchtungsberechnung.html".format(safe_proj_name))
 
-        # 3. Export 3D view image for cover page
-        cover_img_path = None
+        # 3. Export 3D view image for cover page (Bildexport im Revit-API-Kontext, PLAN.md 4.1)
         cover_view_name = None
+        sel_view = None
         if hasattr(self, "CboCover3DView") and self.CboCover3DView and self.CboCover3DView.SelectedItem:
             sel_view = self.CboCover3DView.SelectedItem
             cover_view_name = getattr(sel_view, "Name", "")
-            try:
-                cover_img_path = export_view_to_image(self.doc, sel_view)
-            except Exception:
-                cover_img_path = None
 
+        def _finish(cover_img_path, error=None):
+            if error is not None:
+                log_warning(u"Deckblattbild nicht exportiert: {}".format(error))
+            self._write_multi_room_export(export_pdf, calculated_results, only_checked, cover_img_path,
+                                          cover_view_name, pdf_file, html_file)
+
+        if sel_view is None:
+            _finish(None)
+            return
+        doc = self.doc
+        self.TxtStatus.Text = u"Exportiere Deckblattbild der 3D-Ansicht '{}' ...".format(cover_view_name)
+        self.revit_actions.run(lambda uiapp: export_view_to_image(doc, sel_view), _finish)
+
+    def _write_multi_room_export(self, export_pdf, calculated_results, only_checked, cover_img_path,
+                                 cover_view_name, pdf_file, html_file):
         proj_info = extract_project_information(self.doc)
         scope_str = u"angehakte Räume" if only_checked else u"Räume"
 
@@ -3420,21 +3440,35 @@ class LichtberechnungWindow(forms.WPFWindow):
 # ENTRYPOINT (MODELLOSES FENSTER)
 # ==============================================================================
 
-if "_active_window" in globals() and _active_window is not None:
-    try:
-        _active_window.Activate()
-        if _active_window.WindowState == System.Windows.WindowState.Minimized:
-            _active_window.WindowState = System.Windows.WindowState.Normal
-    except Exception:
-        _active_window = None
-else:
+if "_active_window" not in globals():
     _active_window = None
+
+
+def _reuse_open_window():
+    """
+    Brings the open window to the front if it belongs to the active model.
+    An open window of another (or closed) model is saved and closed (PLAN.md 4.3).
+    """
+    global _active_window
+    if _active_window is None:
+        return False
+    try:
+        if _active_window.belongs_to(revit.doc):
+            _active_window.Activate()
+            if _active_window.WindowState == System.Windows.WindowState.Minimized:
+                _active_window.WindowState = System.Windows.WindowState.Normal
+            return True
+        _active_window.Close()   # speichert die Projektdaten (OnWindowClosed)
+    except Exception:
+        pass
+    _active_window = None
+    return False
 
 
 def main():
     global _active_window
     try:
-        if _active_window is None:
+        if not _reuse_open_window():
             _active_window = LichtberechnungWindow()
             _active_window.Show()
     except Exception as ex:

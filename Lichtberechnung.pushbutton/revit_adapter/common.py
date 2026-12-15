@@ -226,3 +226,31 @@ def export_view_to_image(doc, view, output_image_path=None, pixel_size=1920):
 
     return None
 
+
+
+def is_same_document(doc_a, doc_b):
+    """True if both refer to the same open Revit document (PLAN.md 4.3)."""
+    if doc_a is None or doc_b is None:
+        return False
+    if doc_a is doc_b:
+        return True
+    try:
+        if doc_a.Equals(doc_b):
+            return True
+    except Exception:
+        pass
+    try:
+        return (getattr(doc_a, "PathName", None) or None) == (getattr(doc_b, "PathName", None) or None) \
+            and getattr(doc_a, "Title", None) == getattr(doc_b, "Title", None)
+    except Exception:
+        return False
+
+
+def is_document_open(doc):
+    """False if the document was closed (the window must not use it any more)."""
+    if doc is None:
+        return False
+    try:
+        return bool(doc.IsValidObject)
+    except Exception:
+        return False

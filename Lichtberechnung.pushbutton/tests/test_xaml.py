@@ -57,7 +57,7 @@ class TestXaml(unittest.TestCase):
         methods = set(re.findall(r"^\s+def (\w+)\(", self.script, re.M))
         refs = set(re.findall(r"self\.([A-Z]\w+)", self.script))
         refs -= methods
-        refs -= {"Closed", "Close", "Show", "Activate", "Dispatcher", "Title", "Topmost",
+        refs -= {"Closed", "Close", "Show", "Activate", "Activated", "Dispatcher", "Title", "Topmost",
                  "WindowState", "Owner", "Hide", "Visibility"}
         guarded = set(re.findall(r'hasattr\(self, "(\w+)"\)', self.script))
         missing = sorted(n for n in refs - self.names if n not in guarded)

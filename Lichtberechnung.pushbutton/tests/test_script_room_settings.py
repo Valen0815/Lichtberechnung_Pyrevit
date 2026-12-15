@@ -564,3 +564,108 @@ class TestMergeReport(unittest.TestCase):
         w.type_ldt_mapping = {"A": "a.ldt"}
         w._apply_merge_report({"base": None, "data": {}})
         self.assertEqual(w.type_ldt_mapping, {"A": "a.ldt"})
+
+
+class _FakeDoc(object):
+    def __init__(self, title, valid=True):
+        self.Title = title
+        self.PathName = u"C:\\Projekte\\{}.rvt".format(title)
+        self.IsValidObject = valid
+
+    def Equals(self, other):
+        return other is self
+
+
+class _FakeSelection(object):
+    def __init__(self):
+        self.ids = None
+
+    def SetElementIds(self, ids):
+        self.ids = list(ids)
+
+
+class _FakeUiDoc(object):
+    def __init__(self, doc):
+        self.Document = doc
+        self.Selection = _FakeSelection()
+        self.shown = None
+
+    def ShowElements(self, ids):
+        self.shown = ids
+
+
+class TestModelContext(unittest.TestCase):
+    """PLAN.md 4.1 / 4.3: Revit-Aufrufe über die Warteschlange, nur im eigenen Modell."""
+
+    def setUp(self):
+        self.w = _make_window()
+        self.doc = _FakeDoc(u"Schule")
+        self.w.doc = self.doc
+        generic = types.ModuleType("System.Collections.Generic")
+        generic.List = _ObservableCollectionFactory()
+        self._mods = mock.patch.dict(sys.modules, {"System.Collections.Generic": generic})
+        self._mods.start()
+        script.DB.ElementId = lambda i: ("ElementId", i)
+
+    def tearDown(self):
+        self._mods.stop()
+        del script.DB.ElementId
+
+    def test_select_and_show_in_own_model(self):
+        uidoc = _FakeUiDoc(self.doc)
+        script.revit.uidoc = uidoc
+        try:
+            self.w.select_and_show("ID-7", u"Raum gezeigt")
+        finally:
+            del script.revit.uidoc
+        self.assertEqual(uidoc.Selection.ids, ["ID-7"])
+        self.assertEqual(self.w.TxtStatus.Text, u"Raum gezeigt")
+
+    def test_select_and_show_refused_in_other_model(self):
+        uidoc = _FakeUiDoc(_FakeDoc(u"Büro"))
+        script.revit.uidoc = uidoc
+        try:
+            self.w.select_and_show("ID-7", u"Raum gezeigt")
+        finally:
+            del script.revit.uidoc
+        self.assertIsNone(uidoc.Selection.ids)
+        self.assertIn(u"anderes Modell", self.w.TxtStatus.Text)
+
+    def test_belongs_to(self):
+        self.assertTrue(self.w.belongs_to(self.doc))
+        self.assertFalse(self.w.belongs_to(_FakeDoc(u"Büro")))
+        self.doc.IsValidObject = False
+        self.assertFalse(self.w.belongs_to(self.doc))
+
+    def test_closed_model_closes_window_once(self):
+        del ALERTS[:]
+        closed = []
+        self.w.Close = lambda: closed.append(True)
+        self.w.doc_title = u"Schule"
+        self.w._doc_closed_reported = False
+        self.w.OnWindowActivated(None, None)          # Modell offen: nichts
+        self.assertEqual(closed, [])
+        self.doc.IsValidObject = False
+        self.w.OnWindowActivated(None, None)
+        self.w.OnWindowActivated(None, None)
+        self.assertEqual(closed, [True])
+        self.assertEqual(len(ALERTS), 1)
+
+    def test_reuse_window_only_for_same_model(self):
+        activated, closed = [], []
+        self.w.Activate = lambda: activated.append(True)
+        self.w.Close = lambda: closed.append(True)
+        self.w.WindowState = "Normal"
+        script.System.Windows.WindowState = types.SimpleNamespace(Minimized="Minimized", Normal="Normal")
+        script._active_window = self.w
+        script.revit.doc = self.doc
+        try:
+            self.assertTrue(script._reuse_open_window())
+            self.assertEqual(activated, [True])
+            script.revit.doc = _FakeDoc(u"Büro")
+            self.assertFalse(script._reuse_open_window())
+            self.assertEqual(closed, [True])
+            self.assertIsNone(script._active_window)
+        finally:
+            script._active_window = None
+            script.revit.doc = None
