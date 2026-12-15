@@ -1,0 +1,5 @@
+{
+  "_hinweis": "Einstellungen der Lichtberechnung. ldt_library_paths: Büro-Bibliotheken mit LDT/IES-Dateien (z. B. Netzlaufwerk), werden zusätzlich zum Projektordner nach Dateinamen durchsucht. copy_files_to_project: zugewiesene LDT/IES-Dateien und Datenblätter werden nach <Ordner der Zentraldatei>/Lichtberechnung/LDT bzw. /Datenblaetter kopiert und relativ gespeichert.",
+  "ldt_library_paths": [],
+  "copy_files_to_project": true
+}

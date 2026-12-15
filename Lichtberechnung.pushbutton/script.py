@@ -49,6 +49,7 @@ from core.report import (
     generate_multi_room_html_report, export_multi_room_pdf
 )
 from core.report import clean_source_label
+from core.ldt_library import LdtLibrary
 from core.storage import get_project_storage_info, load_project_cache, save_project_cache, compute_room_fingerprint
 from core.room_types import (
     find_room_type, find_type_by_name, apply_room_type, settings_for_room_type,
@@ -92,6 +93,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         self.doc = revit.doc
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
+        self.ldt_library = LdtLibrary(self.storage_dir, cur_dir)
         self.room_models = []
         self.all_fixtures_elements = None  # Cache on demand
         self.cached_fixture_tuples = None
@@ -156,6 +158,17 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.disabled_luminaire_types = set(dis_types or [])
         self.type_datasheet_mapping = ds_map or {}
         self.cover_3d_view_info = cover_view or {}
+        # Ältere Projektdateien: absolute Pfade -> Dateien in den Projektordner, relativ speichern
+        lib = getattr(self, "ldt_library", None)
+        if lib is not None:
+            try:
+                self.type_ldt_mapping, n_ldt = lib.migrate_mapping(self.type_ldt_mapping, "ldt")
+                self.type_datasheet_mapping, n_ds = lib.migrate_mapping(self.type_datasheet_mapping, "datasheet")
+                if n_ldt or n_ds:
+                    log_info(u"{} LDT- und {} Datenblatt-Pfade in den Projektordner übernommen.".format(n_ldt, n_ds))
+                    need_mig = True
+            except Exception as ex:
+                log_warning(u"LDT-Pfade nicht übernommen: {}".format(ex))
         if need_mig:
             self._is_dirty = True
             self.save_cache(force=True)
@@ -806,34 +819,113 @@ class LichtberechnungWindow(forms.WPFWindow):
             room_vm.luminaires = []
             room_vm.is_loaded = True
 
-    def _try_auto_match_ldt(self, fam, typ):
-        """Attempts to match an LDT file from catalog or Demo folder. Returns (ldt_path, photo_obj) or (None, None)."""
+    # ------------------------------------------------------------------
+    # Photometrie-Zuordnung (PLAN.md 3.3)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _single_luminaire_key(lum_id):
+        return u"#ID:{}".format(lum_id)
+
+    def mapped_file(self, mapping, fam, typ):
+        """Absolute path of the file mapped to a type (stored relative / by name), or None."""
+        stored = mapping.get(typ) or mapping.get(u"{} : {}".format(fam, typ))
+        return self.ldt_library.resolve(stored) if stored else None
+
+    def set_type_mapping(self, mapping, fam, typ, abs_path):
+        stored = self.ldt_library.to_stored(abs_path)
+        mapping[typ] = stored
+        if fam:
+            mapping[u"{} : {}".format(fam, typ)] = stored
+
+    def resolved_datasheet_mapping(self):
+        """{type key: absolute datasheet path} for the report (stored paths are relative)."""
+        out = {}
+        for key, stored in (self.type_datasheet_mapping or {}).items():
+            path = self.ldt_library.resolve(stored) if stored else None
+            if path:
+                out[key] = path
+        return out
+
+    def load_photometry(self, path):
+        """Parsed LDT/IES (each file is read once)."""
+        return self.ldt_library.load_photometry(path, LDTParser.parse_file)
+
+    def adopt_photometry_file(self, path, kind="ldt"):
+        """File chosen by the user -> copy in the project folder (config/settings.json)."""
+        return self.ldt_library.adopt(path, kind)
+
+    def photometry_for_type(self, fam, typ, revit_file_hint=None, lum_id=None):
+        """
+        Photometry of a luminaire: (abs_path, data, source) or (None, None, None).
+        Order: single luminaire assignment, type assignment, file name from the Revit type
+        parameter (searched in project folder / library), luminaire catalog.
+        """
+        candidates = []
+        if lum_id:
+            stored = self.type_ldt_mapping.get(self._single_luminaire_key(lum_id))
+            if stored:
+                candidates.append((self.ldt_library.resolve(stored), u"Einzelleuchte", stored))
+        stored = self.type_ldt_mapping.get(typ) or self.type_ldt_mapping.get(u"{} : {}".format(fam, typ))
+        if stored:
+            candidates.append((self.ldt_library.resolve(stored), u"Typzuordnung", stored))
+        if revit_file_hint:
+            candidates.append((self.ldt_library.resolve(revit_file_hint), u"Revit-Typparameter", revit_file_hint))
+        candidates.append((self._catalog_match(fam, typ, auto_only=True), u"Katalog", None))
+        for path, source, stored in candidates:
+            if not path:
+                if stored:
+                    log_warning(u"LDT-Datei '{}' für '{} : {}' ({}) nicht gefunden – Projektordner/Bibliothek prüfen.".format(
+                        stored, fam, typ, source))
+                continue
+            try:
+                return path, self.load_photometry(path), source
+            except Exception as ex:
+                log_warning(u"LDT-Datei '{}' nicht lesbar: {}".format(path, ex))
+        return None, None, None
+
+    def _catalog_match(self, fam, typ, auto_only=False):
+        """
+        LDT file of the first matching entry in config/luminaire_catalog.json, or None.
+        auto_only: only entries with "auto_assign": true (used without asking the user).
+        """
         combined_name = u"{} {}".format(fam, typ)
-        # 1. Config catalog regex patterns
         for entry in self.luminaire_catalog:
+            if auto_only and not entry.get("auto_assign", False):
+                continue
             fam_pat = entry.get("family_pattern", ".*")
             typ_pat = entry.get("type_pattern", ".*")
-            fam_match = bool(re.search(fam_pat, fam, re.IGNORECASE))
-            typ_match = bool(re.search(typ_pat, typ, re.IGNORECASE))
-            comb_match = bool(re.search(fam_pat, combined_name, re.IGNORECASE)) and (
-                typ_pat == ".*" or bool(re.search(typ_pat, combined_name, re.IGNORECASE))
-            )
+            try:
+                fam_match = bool(re.search(fam_pat, fam, re.IGNORECASE))
+                typ_match = bool(re.search(typ_pat, typ, re.IGNORECASE))
+                comb_match = bool(re.search(fam_pat, combined_name, re.IGNORECASE)) and (
+                    typ_pat == ".*" or bool(re.search(typ_pat, combined_name, re.IGNORECASE))
+                )
+            except re.error:
+                continue
             if (fam_match and typ_match) or comb_match:
                 ldt_name = entry.get("ldt_file", "")
-                if ldt_name:
-                    candidate_paths = [
-                        os.path.join(cur_dir, "Demo", ldt_name),
-                        os.path.join(cur_dir, "config", ldt_name),
-                        os.path.join(cur_dir, ldt_name),
-                        ldt_name,
-                    ]
-                    for candidate_path in candidate_paths:
-                        if candidate_path and os.path.exists(candidate_path):
-                            try:
-                                return candidate_path, LDTParser.parse_file(candidate_path)
-                            except Exception:
-                                pass
+                if not ldt_name:
+                    continue
+                for candidate_path in (os.path.join(cur_dir, "config", ldt_name), os.path.join(cur_dir, ldt_name)):
+                    if os.path.exists(candidate_path):
+                        return candidate_path
+                found = self.ldt_library.resolve(ldt_name)
+                if found:
+                    return found
+        return None
 
+    def _try_auto_match_ldt(self, fam, typ):
+        """
+        'Auto-Erkennung' button only: catalog, then file names in the Demo folder that
+        contain words of the family/type name. Returns (ldt_path, photo_obj) or (None, None).
+        Not used automatically, because a name match is no proof of the right luminaire.
+        """
+        cat_path = self._catalog_match(fam, typ)
+        if cat_path:
+            try:
+                return cat_path, self.load_photometry(cat_path)
+            except Exception:
+                pass
         # 2. Direct matching from Demo folder
         demo_dir = os.path.join(cur_dir, "Demo")
         if os.path.isdir(demo_dir):
@@ -845,7 +937,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                     if any(k in df_base for k in keywords):
                         full_df_path = os.path.join(demo_dir, df)
                         try:
-                            return full_df_path, LDTParser.parse_file(full_df_path)
+                            return full_df_path, self.load_photometry(full_df_path)
                         except Exception:
                             pass
             except Exception:
@@ -868,25 +960,16 @@ class LichtberechnungWindow(forms.WPFWindow):
         if lum.has_photometric_data:
             return
 
-        # 1. User persistent type mapping
-        combo_key = u"{} : {}".format(fam, typ)
-        matched_path = self.type_ldt_mapping.get(typ) or self.type_ldt_mapping.get(combo_key)
-        if matched_path and os.path.exists(matched_path):
-            try:
-                lum.photometric_data = LDTParser.parse_file(matched_path)
-                lum.photometric_file = matched_path
-                return
-            except Exception:
-                pass
-
-        # 2. Config catalog or Demo folder auto-matching
-        cand_path, photo = self._try_auto_match_ldt(fam, typ)
-        if cand_path and photo:
+        # 1.-4. Einzelleuchte, Typzuordnung, Revit-Typparameter, Katalog
+        revit_hint = lum.photometric_file or None
+        path, photo, _source = self.photometry_for_type(fam, typ, revit_hint, lum_id=lum.id)
+        if path and photo:
             lum.photometric_data = photo
-            lum.photometric_file = cand_path
+            lum.photometric_file = path
             return
 
-        # 3. Fallback: synthetic downlight
+        # 5. Fallback: synthetic downlight (Ergebnis "nicht nachweisfähig")
+        lum.photometric_file = u""
         flux = lum.luminous_flux or 3000.0
         lum.photometric_data = LDTParser.create_synthetic_downlight(
             flux=flux, name=u"Standard: " + typ
@@ -1417,11 +1500,9 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         target_type = selected_type_item.TypeName
 
-        demo_dir = os.path.join(cur_dir, "Demo")
-        init_dir = demo_dir if os.path.isdir(demo_dir) else cur_dir
         ldt_path = forms.pick_file(
             files_filter=PHOTOMETRY_FILE_FILTER,
-            init_dir=init_dir,
+            init_dir=self.ldt_library.default_pick_dir(),
             title=u"LDT / IES Datei für '{}' auswählen".format(target_type)
         )
         if not ldt_path:
@@ -1429,6 +1510,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         try:
             photo = LDTParser.parse_file(ldt_path)
+            ldt_path = self.adopt_photometry_file(ldt_path)
 
             # 1. Update in active room
             updated_count = 0
@@ -1455,10 +1537,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                             lum.photometric_file = ldt_path
                             other_rooms_updated += 1
 
-            # 3. Save mapping for future rooms & restarts
-            self.type_ldt_mapping[target_type] = ldt_path
-            if selected_type_item.FamilyName:
-                self.type_ldt_mapping[u"{} : {}".format(selected_type_item.FamilyName, target_type)] = ldt_path
+            # 3. Save mapping for future rooms & restarts (relativ zum Projektordner)
+            self.set_type_mapping(self.type_ldt_mapping, selected_type_item.FamilyName, target_type, ldt_path)
             self._is_dirty = True
             self.save_cache()
 
@@ -1486,11 +1566,9 @@ class LichtberechnungWindow(forms.WPFWindow):
             forms.alert("Bitte wählen Sie zuerst eine einzelne Leuchte in der Tabelle aus.", title="Keine Leuchte gewählt")
             return
 
-        demo_dir = os.path.join(cur_dir, "Demo")
-        init_dir = demo_dir if os.path.isdir(demo_dir) else cur_dir
         ldt_path = forms.pick_file(
             files_filter=PHOTOMETRY_FILE_FILTER,
-            init_dir=init_dir,
+            init_dir=self.ldt_library.default_pick_dir(),
             title="LDT / IES Datei für Einzelleuchte auswählen"
         )
         if not ldt_path:
@@ -1498,8 +1576,14 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         try:
             photo = LDTParser.parse_file(ldt_path)
+            ldt_path = self.adopt_photometry_file(ldt_path)
             selected_lum_vm.luminaire.photometric_data = photo
             selected_lum_vm.luminaire.photometric_file = ldt_path
+            # dauerhaft speichern (bisher ging die Zuordnung beim Neueinlesen verloren)
+            self.type_ldt_mapping[self._single_luminaire_key(selected_lum_vm.luminaire.id)] = \
+                self.ldt_library.to_stored(ldt_path)
+            self._is_dirty = True
+            self.save_cache()
 
             # Refresh table
             if self.active_room_vm:
@@ -2498,7 +2582,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                             "type": lum.type_name,
                             "count": 1,
                             "sample_elem": elem,
-                            "sample_flux": lum.luminous_flux
+                            "sample_flux": lum.luminous_flux,
+                            "sample_file": lum.photometric_file
                         }
                     else:
                         groups[key]["count"] += 1
@@ -2544,25 +2629,12 @@ class LichtberechnungWindow(forms.WPFWindow):
                 photo_file = u""
                 photo_data = None
 
-                matched_path = self.type_ldt_mapping.get(typ) or self.type_ldt_mapping.get(combo_key)
-                if matched_path and os.path.exists(matched_path):
-                    try:
-                        photo_data = LDTParser.parse_file(matched_path)
-                        photo_file = matched_path
-                    except Exception:
-                        photo_data = None
-                        photo_file = u""
-
-                # Auto-matching fallback if not yet assigned
-                if not photo_data:
-                    cand_path, cand_photo = self._try_auto_match_ldt(fam, typ)
-                    if cand_path and cand_photo:
-                        photo_file = cand_path
-                        photo_data = cand_photo
-                        self.type_ldt_mapping[typ] = cand_path
+                found_path, found_photo, _src = self.photometry_for_type(fam, typ, info.get("sample_file"))
+                if found_path and found_photo:
+                    photo_file, photo_data = found_path, found_photo
 
                 is_dis = self.is_type_disabled(fam, typ)
-                ds_file = self.type_datasheet_mapping.get(typ) or self.type_datasheet_mapping.get(combo_key, u"")
+                ds_file = self.mapped_file(self.type_datasheet_mapping, fam, typ) or u""
                 vm = ProjectLuminaireTypeViewModel(
                     family_name=fam,
                     type_name=typ,
@@ -2721,7 +2793,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                 forms.alert(u"Bitte wählen Sie zuerst einen Leuchtentyp aus der Tabelle aus.", title=u"Kein Typ gewählt")
                 return
 
-            init_dir = getattr(self, "storage_dir", cur_dir)
+            init_dir = self.ldt_library.project_datasheet_dir if os.path.isdir(self.ldt_library.project_datasheet_dir or u"") \
+                else getattr(self, "storage_dir", cur_dir)
             filter_str = "Datenblätter (*.pdf;*.png;*.jpg;*.jpeg)|*.pdf;*.png;*.jpg;*.jpeg|PDF-Dateien (*.pdf)|*.pdf|Bilder (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|Alle Dateien (*.*)|*.*"
             title_str = u"Datenblatt für '{} : {}' auswählen".format(selected_type_vm.FamilyName, selected_type_vm.TypeName)
 
@@ -2754,13 +2827,11 @@ class LichtberechnungWindow(forms.WPFWindow):
 
             fam = selected_type_vm.FamilyName
             typ = selected_type_vm.TypeName
-            combo_key = u"{} : {}".format(fam, typ)
+            picked_file = self.adopt_photometry_file(picked_file, "datasheet")
 
             selected_type_vm.DatasheetFile = picked_file
             selected_type_vm.datasheet_file = picked_file
-            self.type_datasheet_mapping[typ] = picked_file
-            if fam:
-                self.type_datasheet_mapping[combo_key] = picked_file
+            self.set_type_mapping(self.type_datasheet_mapping, fam, typ, picked_file)
 
             self.refresh_project_luminaire_grid(preserve_selection=True)
             self.update_selected_project_type_details(selected_type_vm)
@@ -2812,11 +2883,9 @@ class LichtberechnungWindow(forms.WPFWindow):
             forms.alert(u"Bitte wählen Sie zuerst einen Leuchtentyp aus der Tabelle aus.", title=u"Kein Typ gewählt")
             return
 
-        demo_dir = os.path.join(cur_dir, "Demo")
-        init_dir = demo_dir if os.path.isdir(demo_dir) else cur_dir
         ldt_path = forms.pick_file(
             files_filter=PHOTOMETRY_FILE_FILTER,
-            init_dir=init_dir,
+            init_dir=self.ldt_library.default_pick_dir(),
             title=u"LDT/IES-Datei für '{} : {}' auswählen".format(selected_type_vm.FamilyName, selected_type_vm.TypeName)
         )
         if not ldt_path:
@@ -2824,6 +2893,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         try:
             photo = LDTParser.parse_file(ldt_path)
+            ldt_path = self.adopt_photometry_file(ldt_path)
             self._apply_ldt_to_type(selected_type_vm, ldt_path, photo)
             forms.alert(
                 u"LDT-Datei erfolgreich projektweit zugewiesen an:\n{} : {}\n\n"
@@ -2852,9 +2922,7 @@ class LichtberechnungWindow(forms.WPFWindow):
         type_vm.photometric_file = ldt_path
         type_vm.photometric_data = photo
 
-        self.type_ldt_mapping[typ] = ldt_path
-        if fam:
-            self.type_ldt_mapping[combo_key] = ldt_path
+        self.set_type_mapping(self.type_ldt_mapping, fam, typ, ldt_path)
 
         # Propagate to all loaded rooms in memory
         for r_vm in self.room_models:
@@ -2959,19 +3027,24 @@ class LichtberechnungWindow(forms.WPFWindow):
     def OnAutoMatchAllLdtClick(self, sender, e):
         """Automatically attempts to match LDT files from Demo/catalog for all types."""
         matched_count = 0
+        matched_lines = []
         for vm in self.project_luminaire_types:
             if not vm.IsAssigned:
                 cand_path, photo = self._try_auto_match_ldt(vm.FamilyName, vm.TypeName)
                 if cand_path and photo:
+                    cand_path = self.adopt_photometry_file(cand_path)
                     self._apply_ldt_to_type(vm, cand_path, photo)
                     matched_count += 1
+                    matched_lines.append(u"{} : {}  →  {}".format(vm.FamilyName, vm.TypeName, os.path.basename(cand_path)))
 
         self.refresh_project_luminaire_grid(preserve_selection=True)
         self._is_dirty = True
         self.save_cache()
         if matched_count > 0:
             forms.alert(
-                u"Auto-Erkennung abgeschlossen:\n{} Leuchtentyp(en) wurden erfolgreich mit passenden LDT-Dateien verknüpft.".format(matched_count),
+                u"Auto-Erkennung abgeschlossen: {} Leuchtentyp(en) zugeordnet.\n\n{}\n\n"
+                u"Bitte prüfen: Die Zuordnung erfolgt über den Namen und ist kein Nachweis, dass es "
+                u"die richtige Leuchte ist.".format(matched_count, u"\n".join(matched_lines[:25])),
                 title=u"Auto-Erkennung erfolgreich"
             )
         else:
@@ -3200,7 +3273,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                     calculated_results,
                     project_info=proj_info,
                     cover_image_path=cover_img_path,
-                    luminaire_datasheets=self.type_datasheet_mapping,
+                    luminaire_datasheets=self.resolved_datasheet_mapping(),
                     cover_3d_view_name=cover_view_name,
                     pdf_path=pdf_file
                 )
@@ -3212,7 +3285,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                     calculated_results,
                     project_info=proj_info,
                     cover_image_path=cover_img_path,
-                    luminaire_datasheets=self.type_datasheet_mapping,
+                    luminaire_datasheets=self.resolved_datasheet_mapping(),
                     cover_3d_view_name=cover_view_name,
                     output_path=html_file
                 )

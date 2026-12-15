@@ -417,5 +417,56 @@ class TestCalculateChangedAndCancel(unittest.TestCase):
         self.assertTrue(w.BtnCalculate.IsEnabled)
 
 
+class TestPhotometryAssignment(unittest.TestCase):
+    """PLAN.md 3.3: Reihenfolge Einzelleuchte > Typ > Revit-Typparameter > Katalog (nur auto_assign)."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.w = _make_window()
+        self.w.ldt_library = script.LdtLibrary(self.tmp, script.cur_dir,
+                                               {"ldt_library_paths": [], "copy_files_to_project": True})
+        self.w.type_ldt_mapping = {}
+        self.w.type_flux_mapping = {}
+        self.w.disabled_luminaire_types = set()
+        self.demo = os.path.join(script.cur_dir, "Demo")
+
+    def _lum(self, revit_file=u""):
+        return script.Luminaire("L1", u"Hersteller Panel", u"P-4000", 1.0, 1.0, 2.8, photometric_file=revit_file)
+
+    def test_no_silent_name_guessing(self):
+        self.w.luminaire_catalog = [{"family_pattern": ".*Panel.*", "type_pattern": ".*",
+                                     "ldt_file": "35470.ldt"}]
+        lum = self._lum()
+        self.w.match_luminaire_photometric(lum)
+        self.assertEqual(lum.photometric_file, u"")      # Ersatz-Downlight, nicht geraten
+        self.w.luminaire_catalog[0]["auto_assign"] = True
+        lum = self._lum()
+        self.w.match_luminaire_photometric(lum)
+        self.assertEqual(os.path.basename(lum.photometric_file), "35470.ldt")
+
+    def test_revit_type_parameter_then_type_mapping_then_single(self):
+        self.w.luminaire_catalog = []
+        lum = self._lum(revit_file=u"39814.ldt")           # Typparameter "LDT-Datei"
+        self.w.match_luminaire_photometric(lum)
+        self.assertEqual(os.path.basename(lum.photometric_file), "39814.ldt")
+
+        adopted = self.w.adopt_photometry_file(os.path.join(self.demo, "35470.ldt"))
+        self.w.set_type_mapping(self.w.type_ldt_mapping, u"Hersteller Panel", u"P-4000", adopted)
+        self.assertEqual(self.w.type_ldt_mapping[u"P-4000"], "LDT/35470.ldt")
+        self.assertEqual(self.w.type_ldt_mapping[u"Hersteller Panel : P-4000"], "LDT/35470.ldt")
+        lum = self._lum(revit_file=u"39814.ldt")
+        self.w.match_luminaire_photometric(lum)
+        self.assertEqual(os.path.basename(lum.photometric_file), "35470.ldt")
+
+        single = self.w.adopt_photometry_file(os.path.join(self.demo, "2005.2575.ldt"))
+        self.w.type_ldt_mapping[self.w._single_luminaire_key("L1")] = self.w.ldt_library.to_stored(single)
+        lum = self._lum()
+        self.w.match_luminaire_photometric(lum)
+        self.assertEqual(os.path.basename(lum.photometric_file), "2005.2575.ldt")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 {
+  "_hinweis": "Einträge werden vom Knopf 'Auto-Erkennung' verwendet. Ohne Rückfrage (beim Einlesen) wird ein Eintrag nur angewendet, wenn er \"auto_assign\": true hat. ldt_file wird im Projektordner, in den Bibliotheken aus settings.json und im Demo-Ordner gesucht.",
   "catalog": [
     {
       "family_pattern": ".*Oleveon.*|.*Trilux.*|.*7663140.*|.*ML-840.*|.*Wannenleuchte.*|.*Feuchtraum.*",
