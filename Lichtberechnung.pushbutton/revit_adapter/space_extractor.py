@@ -7,6 +7,7 @@ Converts all Revit coordinates (feet) to SI units (meters).
 """
 
 import math
+import re
 from core.models import RoomGeometry
 from core.geometry import polygon_area
 from revit_adapter.common import get_element_id_int
@@ -26,6 +27,110 @@ TARGET_ILLUMINANCE_PARAMS = [
     u"Design Illuminance",
     u"Illuminance"
 ]
+
+# Revit stores illuminance internally in lm/ft² (footcandle): 1 fc = 10.7639 lx
+LUX_PER_INTERNAL_UNIT = 1.0 / SQFT_TO_SQMETERS
+
+
+def _parse_number(text):
+    """Extracts the first number from a text like '500 lx' or '1.250,5'. Returns float or None."""
+    if not text:
+        return None
+    m = re.search(r"[-+]?\d[\d.,]*", text)
+    if not m:
+        return None
+    s = m.group(0)
+    if "," in s and "." in s:
+        # German thousands separator: 1.250,5 -> 1250.5
+        s = s.replace(".", "").replace(",", ".")
+    else:
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _is_illuminance_parameter(param):
+    """True if the parameter definition has the Revit data type 'Illuminance'."""
+    try:
+        from Autodesk.Revit.DB import SpecTypeId
+    except ImportError:
+        return False
+    try:
+        data_type = param.Definition.GetDataType()
+        return data_type == SpecTypeId.Illuminance
+    except Exception:
+        return False
+
+
+def _internal_to_lux(value):
+    """Converts a Revit internal illuminance value (lm/ft²) to lux."""
+    try:
+        from Autodesk.Revit.DB import UnitUtils, UnitTypeId
+        return float(UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Lux))
+    except Exception:
+        return float(value) * LUX_PER_INTERNAL_UNIT
+
+
+def get_level_elevation_ft(level):
+    """
+    Level height in Revit internal coordinates (feet, relative to the internal origin).
+
+    Level.Elevation refers to the elevation base of the level type (project base point
+    or survey point / NN heights), whereas luminaire and boundary coordinates are
+    internal coordinates. Level.ProjectElevation is always relative to the internal
+    origin and therefore matches them.
+    """
+    try:
+        return float(level.ProjectElevation)
+    except Exception:
+        return float(level.Elevation)
+
+
+def read_illuminance_lux(param):
+    """
+    Reads an illuminance value in lux from a Revit parameter.
+    - Text parameter: number is parsed ('500', '500 lx')
+    - Integer parameter: value is taken as lux
+    - Number parameter: value is taken as lux
+    - Parameter of type 'Illuminance': internal unit lm/ft² is converted to lux
+    Returns float > 0 or None.
+    """
+    if param is None or not getattr(param, "HasValue", False):
+        return None
+
+    storage = None
+    try:
+        storage = str(param.StorageType)
+    except Exception:
+        storage = None
+
+    val = None
+    if storage == "String":
+        val = _parse_number(param.AsString())
+    elif storage == "Integer":
+        try:
+            val = float(param.AsInteger())
+        except Exception:
+            val = None
+    else:
+        try:
+            raw = param.AsDouble()
+            val = float(raw) if raw is not None else None
+        except Exception:
+            val = None
+        if val is not None and _is_illuminance_parameter(param):
+            val = _internal_to_lux(val)
+        if val is None or val <= 0.0:
+            try:
+                val = _parse_number(param.AsString())
+            except Exception:
+                val = None
+
+    if val is None or val <= 0.0:
+        return None
+    return val
 
 
 class SpaceExtractor(object):
@@ -104,14 +209,12 @@ class SpaceExtractor(object):
         # 1. Look for explicit Revit parameter
         for param_name in TARGET_ILLUMINANCE_PARAMS:
             param = space.LookupParameter(param_name)
-            if param and param.HasValue:
-                try:
-                    # Revit stores illuminance in Lux directly or as double
-                    val = param.AsDouble()
-                    if val > 0.0:
-                        return float(val), u"Revit Room Parameter ('{}')".format(param_name)
-                except Exception:
-                    pass
+            try:
+                val = read_illuminance_lux(param)
+            except Exception:
+                val = None
+            if val is not None:
+                return val, u"Revit Room Parameter ('{}')".format(param_name)
 
         # 2. Match with room type preset by name
         room_name = space.LookupParameter(u"Name")
@@ -222,9 +325,9 @@ class SpaceExtractor(object):
                     level = doc.GetElement(space.LevelId)
             if level:
                 level_name = getattr(level, "Name", u"")
-                if hasattr(level, "Elevation"):
+                if hasattr(level, "ProjectElevation") or hasattr(level, "Elevation"):
                     z_trans = link_tf.Origin.Z if link_tf else 0.0
-                    level_elevation_m = (level.Elevation + z_trans) * FEET_TO_METERS
+                    level_elevation_m = (get_level_elevation_ft(level) + z_trans) * FEET_TO_METERS
                 if hasattr(level, "Id") and level.Id:
                     level_id_int = get_element_id_int(level.Id)
         except Exception:

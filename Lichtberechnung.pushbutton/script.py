@@ -55,7 +55,7 @@ from core.logger import log_info, log_warning, log_error, log_debug, get_last_er
 from revit_adapter.common import (
     get_element_id_int, extract_project_information, export_view_to_image
 )
-from revit_adapter.space_extractor import SpaceExtractor
+from revit_adapter.space_extractor import SpaceExtractor, get_level_elevation_ft
 from revit_adapter.fixture_extractor import FixtureExtractor
 
 from ui.viewmodels import (
@@ -602,12 +602,12 @@ class LichtberechnungWindow(forms.WPFWindow):
                                             s_doc = getattr(s, "Document", None)
                                             if s_doc:
                                                 lvl = s_doc.GetElement(s.LevelId)
-                                        if lvl and hasattr(lvl, "Elevation"):
+                                        if lvl and (hasattr(lvl, "ProjectElevation") or hasattr(lvl, "Elevation")):
                                             base_off = 0.0
                                             bo_p = s.LookupParameter(u"Unterer Versatz") or s.LookupParameter(u"Base Offset")
                                             if bo_p and bo_p.AsDouble():
                                                 base_off = bo_p.AsDouble() * 0.3048
-                                            r_elev = (lvl.Elevation * 0.3048) + base_off
+                                            r_elev = (get_level_elevation_ft(lvl) * 0.3048) + base_off
                                     except Exception:
                                         pass
                                 if abs(r_elev) < 1e-4 and r_dict.get("luminaires"):

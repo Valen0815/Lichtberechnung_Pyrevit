@@ -2,6 +2,15 @@
 
 Stand der Durchsicht: 15.12.2026 (Import aus `Lichtberechnung.pushbutton.zip`)
 
+## Rahmenbedingungen
+
+- Revit 2025, pyRevit 6.4.0, Engine **IronPython 2.7.12**: Der Code muss
+  Python-2.7-kompatibel bleiben (keine f-Strings, kein `nonlocal`, keine
+  Typannotationen). Prüfung per 2.7-Grammatik-Check, siehe unten.
+- Gebäudetypen: alle (Büro, Schule, Werkstatt, Gesundheit, …).
+- Arbeit im **Zentralmodell** mit mehreren Nutzern → Phase 4.2 ist Pflicht.
+- DIALux-/Relux-Vergleichsrechnungen (1.6) erfolgen durch den Fachplaner.
+
 ## Ausgangslage
 
 - Umfangreicher, sauber modularisierter Kern (`core/`, ~13.000 Zeilen):
@@ -23,7 +32,7 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Phase 1 – Rechenkern korrekt machen (kritisch)
 
-- [ ] **1.1 Höhenbezug in Radiosity/UGR/Wand/Decke/Zylinder**
+- [x] **1.1 Höhenbezug in Radiosity/UGR/Wand/Decke/Zylinder**
   Radiosity-Patches und UGR rechnen mit z = 0 … Raumhöhe, Leuchten und
   Rasterpunkte aber mit absoluter Höhe (Ebene + Höhe). Folge für jeden Raum,
   der nicht auf ±0,00 liegt (nachgerechnet, gleicher Raum, 4 Leuchten):
@@ -36,11 +45,17 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   Behebung: Engine rechnet intern im Raum-Koordinatensystem
   (z relativ zur Fußbodenoberkante). Dazu ein Regressionstest: Ergebnisse müssen
   unabhängig von der Ebenenhöhe identisch sein.
-- [ ] **1.2 Ebenenhöhe aus Revit**: `Level.Elevation` bezieht sich je nach
+  ✅ Erledigt (`core/engine.py`, `tests/test_level_elevation.py`). Zusätzlich
+  gefunden: Abgehängte Leuchten in OG-Räumen ergaben Em = 0 lx, und die
+  Teilflächen (Sehaufgabe/Umgebung) lagen ebenfalls auf der falschen Höhe.
+- [x] **1.2 Ebenenhöhe aus Revit**: `Level.Elevation` bezieht sich je nach
   Ebenentyp auf den Projektbasispunkt oder den Vermessungspunkt (NN-Höhen), die
   Leuchtenkoordinaten aber auf den internen Ursprung. Dann fallen Leuchten aus
   dem Höhenfilter („0 Leuchten im Raum“) oder die Lichtpunkthöhe ist falsch.
   → `Level.ProjectElevation` verwenden, Test mit versetztem Basispunkt.
+  ✅ Erledigt (`revit_adapter/space_extractor.py`, `script.py`,
+  `tests/test_revit_units.py`). **Bitte in Revit an einem Projekt mit
+  NN-Höhen gegenprüfen.**
 - [ ] **1.3 Lichte Raumhöhe / Deckenhöhe**: Die Raumhöhe kommt aus der
   BoundingBox des MEP-Raums (meist bis Rohdecke/Obergrenze), die Leuchten sitzen
   aber in der abgehängten Decke. Das verfälscht Radiosity (Decke zu hoch),
@@ -48,13 +63,14 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   oder höchste Deckenleuchte), im UI anzeigen und überschreibbar machen.
   Montageart (Einbau/Anbau/abgehängt) aus dem Abstand zur Decke ableiten,
   bisher ist sie immer „flush_ceiling“.
-- [ ] **1.4 Soll-Beleuchtungsstärke aus Revit-Parameter**: `AsDouble()` liefert
+- [x] **1.4 Soll-Beleuchtungsstärke aus Revit-Parameter**: `AsDouble()` liefert
   die interne Einheit (lm/ft²), nicht lx: 500 lx kommen als ~46 an. → Umrechnung
   über `UnitUtils`, Text- und Zahlparameter unterstützen.
-- [ ] **1.5 Seiteneffekte der Engine**: Die Berechnung verändert die
+  ✅ Erledigt (`read_illuminance_lux`, Test mit nachgebildeter Revit-API).
+- [x] **1.5 Seiteneffekte der Engine**: Die Berechnung verändert die
   Leuchtenobjekte dauerhaft (Ersatzphotometrie, z bei abgehängten Leuchten).
-  → Mit Kopien rechnen.
-- [ ] **1.6 Validierung gegen DIALux/Relux**: 4 Referenzräume (Büro
+  → Mit Kopien rechnen. ✅ Erledigt (mit 1.1).
+- [ ] **1.6 Validierung gegen DIALux/Relux** (Fachplaner): 4 Referenzräume (Büro
   rechteckig, Flur lang/schmal, L-Raum mit Stütze, Raum im OG) mit echten LDTs.
   Toleranz Em ±5 %, U0 ±0,05, UGR ±1. Als Golden-Master-Test ablegen.
 
@@ -141,8 +157,14 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Offene Fragen
 
-- Revit-Version und pyRevit-Version bzw. -Engine (IronPython 2.7 / 3.4)?
-- Liegen DIALux- oder Relux-Vergleichsrechnungen für 2–4 Räume vor?
-- Welche Gebäudetypen sind am wichtigsten (Schule, Gesundheit, Büro, …)?
-- Arbeiten mehrere Personen gleichzeitig mit dem Tool im selben Modell?
-- Sollen die Ergebnisse als Parameter in die MEP-Räume geschrieben werden?
+- Sollen die Ergebnisse als Parameter in die MEP-Räume geschrieben werden (3.2)?
+  Wenn ja: Gibt es im Büro schon gemeinsame Parameter dafür?
+
+## Prüfen vor jedem Commit
+
+```bash
+cd Lichtberechnung.pushbutton && python tests/run_tests.py
+```
+
+Python-2.7-Syntax (IronPython): mit `parso==0.7.1` alle Dateien außer
+`tests/` und `core/pypdf2/` gegen die Grammatik `2.7` parsen.

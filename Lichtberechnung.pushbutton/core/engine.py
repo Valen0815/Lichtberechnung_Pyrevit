@@ -5,6 +5,7 @@ Follows the fundamental inverse-square and cosine laws (CIE / DIN EN 12464-1).
 Completely independent of Revit API. Target environment: CPython 3.12 (pyRevit CEngines / Standard Engine).
 """
 
+import copy
 import math
 from .models import CalculationResult, CalculationPoint, CalculationSettings
 from .grid import generate_calculation_grid
@@ -28,6 +29,34 @@ from .direct import (
 )
 
 
+def _localize_room(room_geometry):
+    """
+    Returns (local_room, floor_z): a shallow copy of the room whose floor lies at z = 0.
+
+    All sub-modules (grid, radiosity, UGR, wall/ceiling/task areas) work in a room
+    coordinate system with the floor at z = 0 and the ceiling at z = room height.
+    Revit delivers absolute world heights (level elevation + offset), so the
+    calculation is performed in this local frame.
+    """
+    floor_z = float(getattr(room_geometry, "level_elevation", 0.0) or 0.0)
+    local_room = copy.copy(room_geometry)
+    local_room.level_elevation = 0.0
+    return local_room, floor_z
+
+
+def _localize_luminaires(luminaires, floor_z):
+    """
+    Returns shallow copies of the luminaires with z relative to the floor.
+    The caller's luminaire objects are never modified by the calculation.
+    """
+    local = []
+    for lum in luminaires or []:
+        c = copy.copy(lum)
+        c.z = float(lum.z) - floor_z
+        local.append(c)
+    return local
+
+
 class LightingEngine(object):
     """
     Orchestrates grid generation, photometric evaluation for all luminaires,
@@ -39,6 +68,10 @@ class LightingEngine(object):
         """
         Executes complete photometric calculation for a room.
 
+        The input objects are not modified. Internally the calculation runs in the
+        room coordinate system (floor at z = 0); points and luminaires of the
+        returned result are given in world coordinates again.
+
         :param room_geometry: RoomGeometry instance
         :param luminaires: list of Luminaire instances
         :param settings: CalculationSettings instance (or default if None)
@@ -47,6 +80,10 @@ class LightingEngine(object):
         """
         if settings is None:
             settings = CalculationSettings()
+
+        world_room = room_geometry
+        room_geometry, floor_z = _localize_room(world_room)
+        luminaires = _localize_luminaires(luminaires, floor_z)
 
         if progress_callback:
             progress_callback(10, u"Berechnungsraster wird erzeugt...")
@@ -247,10 +284,30 @@ class LightingEngine(object):
         for dw in diag_warnings:
             result.warnings.append(dw)
 
+        # 5. Back to world coordinates (heights relative to the floor -> absolute)
+        cls._restore_world_frame(result, world_room, floor_z)
+
         if progress_callback:
             progress_callback(100, u"Berechnung abgeschlossen.")
 
         return result
+
+    @staticmethod
+    def _restore_world_frame(result, world_room, floor_z):
+        """
+        Re-anchors a result computed in the local room frame to world coordinates:
+        working-plane points and luminaires get their absolute height back and the
+        result references the original room geometry (with its level elevation).
+        Radiosity patches and secondary evaluation areas stay in the room frame.
+        """
+        if abs(floor_z) > 1e-9:
+            for pt in result.points:
+                pt.z += floor_z
+            for lum in result.luminaires:
+                lum.z += floor_z
+        result.geometry = world_room
+        result.room_geometry = world_room
+        result.level_elevation = floor_z
 
     @classmethod
     def _evaluate_secondary_area(cls, *args, **kwargs):
