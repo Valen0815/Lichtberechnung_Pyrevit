@@ -16,7 +16,8 @@ import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOL = os.path.join(ROOT, "Lichtberechnung.pushbutton")
+TOOL = os.path.join(ROOT, "Lichtberechnung.extension", "Lichtberechnung.tab", "Berechnung.panel",
+                    "Lichtberechnung.pushbutton")
 EN_PATH = os.path.join(TOOL, "data", "requirements_en_12464_1_2021.json")
 ASR_PATH = os.path.join(TOOL, "data", "requirements_asr_a3_4_2023.json")
 TYPES_PATH = os.path.join(TOOL, "config", "room_types.json")

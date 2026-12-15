@@ -1,17 +1,56 @@
 # Lichtberechnung (pyRevit)
 
-pyRevit-Pushbutton für die punktweise photometrische Beleuchtungsberechnung von
-MEP-Räumen nach DIN EN 12464-1:2021 und ASR A3.4:2023 (EULUMDAT/IES, Heatmap,
-Berechnungsbericht).
+pyRevit-Werkzeug für die punktweise photometrische Beleuchtungsberechnung von
+MEP-Räumen nach DIN EN 12464-1:2021 und ASR A3.4:2023 (EULUMDAT/IES, Indirektanteil,
+UGR, Heatmap, Berechnungsbericht, Ergebnisse als Raumparameter).
 
-- `Lichtberechnung.pushbutton/script.py` – Einstiegspunkt (pyRevit)
-- `Lichtberechnung.pushbutton/core/` – Revit-unabhängige Berechnungs-Engine
-- `Lichtberechnung.pushbutton/revit_adapter/` – Auslesen von Räumen/Leuchten aus Revit
-- `Lichtberechnung.pushbutton/ui/` + `xaml.xaml` – WPF-Oberfläche
-- `Lichtberechnung.pushbutton/tests/` – Unit- und Golden-Master-Tests
+Getestet für Revit 2025 mit pyRevit 6.4 (IronPython 2.7).
 
-Tests (ohne Revit):
+## Installation im Büro
+
+Das Repository ist eine pyRevit-Erweiterung (`Lichtberechnung.extension`), die
+in Revit einen eigenen Reiter „Lichtberechnung“ anlegt.
+
+1. Repository an einen gemeinsamen Ort klonen oder kopieren, z. B.
+   `\\server\pyRevit\Lichtberechnung_Pyrevit`.
+2. In Revit: pyRevit → Einstellungen → *Custom Extension Directories* → den Ordner
+   hinzufügen, der `Lichtberechnung.extension` enthält, dann *Reload*.
+3. Aktualisieren: neuen Stand in denselben Ordner holen (`git pull`), pyRevit *Reload*.
+
+Soll der Knopf in einem vorhandenen Büro-Reiter erscheinen, kann der Ordner
+`Lichtberechnung.pushbutton` auch in ein `*.panel`-Verzeichnis der Büro-Erweiterung
+kopiert werden.
+
+## Einstellungen
+
+- `config/settings.json`: Büro-Bibliotheken für LDT/IES, Kopieren der Dateien ins
+  Projekt, Namen der Ergebnisparameter am MEP-Raum.
+- `config/settings.local.json` (nicht im Repository): eigene Anpassungen mit den
+  gleichen Schlüsseln; wird bei Updates nicht überschrieben.
+- `config/Lichtberechnung_SharedParameters.txt`: gemeinsame Parameter `LB_…` für
+  die Ergebnisse (als Projektparameter, Kategorie MEP-Räume, Exemplar anlegen).
+- Projektdaten liegen neben der Zentraldatei in `Lichtberechnung/` (Ergebnisse,
+  LDT-Dateien, Datenblätter, Berichte). Mehrere Personen können gleichzeitig
+  speichern; die Datei wird zusammengeführt.
+
+## Aufbau
+
+- `Lichtberechnung.extension/Lichtberechnung.tab/Berechnung.panel/Lichtberechnung.pushbutton/script.py` – Einstiegspunkt und Fenster
+- `…/core/` – Revit-unabhängige Berechnung, Bewertung, Speicherung
+- `…/revit_adapter/` – Lesen und Schreiben in Revit (ExternalEvent)
+- `…/ui/` + `xaml.xaml` – WPF-Oberfläche
+- `…/tests/` – Unit- und Referenztests
+- `tools/` – Prüfliste der Normwerte, Python-2.7-Syntaxprüfung
+- `PLAN.md` – Arbeitsplan, `PRUEFLISTE_NORMWERTE.md` – zu prüfende Normwerte
+
+## Tests (ohne Revit)
 
 ```bash
-cd Lichtberechnung.pushbutton && python tests/run_tests.py
+cd Lichtberechnung.extension/Lichtberechnung.tab/Berechnung.panel/Lichtberechnung.pushbutton && python tests/run_tests.py
 ```
+
+```bash
+pip install parso==0.7.1 && python tools/py27_syntax_check.py
+```
+
+Beides läuft bei jedem Push als GitHub Action (`.github/workflows/tests.yml`).

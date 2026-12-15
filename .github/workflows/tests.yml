@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit- und Referenztests
+        working-directory: Lichtberechnung.extension/Lichtberechnung.tab/Berechnung.panel/Lichtberechnung.pushbutton
+        run: python tests/run_tests.py
+      - name: Python-2.7-Syntax (IronPython in pyRevit)
+        run: |
+          pip install parso==0.7.1
+          python tools/py27_syntax_check.py
+      - name: Prüfliste Normwerte aktuell
+        run: |
+          python tools/pruefliste_normwerte.py
+          git diff --exit-code PRUEFLISTE_NORMWERTE.md

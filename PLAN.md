@@ -145,20 +145,23 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Phase 4 – Stabilität im Teambetrieb
 
-- [ ] **4.1 Revit-API aus dem nicht-modalen Fenster** (Zeigen im Modell,
-  Bildexport fürs Deckblatt) über `ExternalEvent` ausführen
-  (`revit_adapter/external_event.py`, für das Schreiben der Parameter schon im Einsatz). Heute laufen die Aufrufe außerhalb des API-Kontexts und können
-  sporadisch fehlschlagen.
-- [ ] **4.2 Projektdatei bei Worksharing**: Die JSON neben der Zentraldatei wird
-  beim Speichern komplett überschrieben, gleichzeitiges Arbeiten mehrerer Nutzer
-  verliert Daten. → Beim Speichern zusammenführen (pro Raum mit Zeitstempel)
-  oder Extensible Storage im Modell.
-- [ ] **4.3 Dokumentwechsel**: Das Fenster bleibt am beim Start aktiven Modell
-  hängen. → Wechsel erkennen und Fenster schließen oder neu laden.
-- [ ] **4.4 Verteilung**: Struktur als `.extension/…tab/…panel/…pushbutton`
-  für die Bürobereitstellung, Test unter der eingesetzten pyRevit-Engine
-  (IronPython 2.7 bzw. 3.4).
-- [ ] **4.5 CI**: GitHub Action führt die Tests bei jedem Push aus.
+- [x] **4.1 Revit-API aus dem nicht-modalen Fenster**: Parameter schreiben, Zeigen
+  im Modell und Deckblatt-Bildexport laufen über ein `ExternalEvent`
+  (`revit_adapter/external_event.py`).
+- [x] **4.2 Projektdatei bei Worksharing**: Beim Speichern wird die Datei neu
+  gelesen und zusammengeführt (Stand beim Laden / eigener Stand / Datei):
+  pro Raum gilt die eigene Änderung, sonst der Stand der Datei; Zuordnungen je
+  Eintrag. Neue Räume anderer bleiben erhalten. Hinweis auf Räume, die andere
+  gespeichert haben; „Modell neu einlesen“ zeigt deren Stand.
+  Ändern zwei Personen *denselben* Raum, gewinnt die zuletzt gespeicherte.
+- [x] **4.3 Dokumentwechsel**: Fenster gehört fest zu einem Modell (Titel mit
+  Modellname). Start in einem anderen Modell speichert und schließt das alte
+  Fenster; wird das Modell geschlossen, speichert und schließt sich das Fenster.
+- [x] **4.4 Verteilung**: Repository als `Lichtberechnung.extension` (Reiter
+  „Lichtberechnung“), Installation über *Custom Extension Directories*, siehe
+  README. Eigene Einstellungen in `config/settings.local.json`.
+- [x] **4.5 CI**: GitHub Action führt Tests, Python-2.7-Syntaxprüfung und die
+  Prüfung der Normwert-Prüfliste bei jedem Push aus.
 
 ## Phase 5 – Bericht
 
@@ -185,8 +188,12 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 ## Prüfen vor jedem Commit
 
 ```bash
-cd Lichtberechnung.pushbutton && python tests/run_tests.py
+cd Lichtberechnung.extension/Lichtberechnung.tab/Berechnung.panel/Lichtberechnung.pushbutton
+python tests/run_tests.py
 ```
 
-Python-2.7-Syntax (IronPython): mit `parso==0.7.1` alle Dateien außer
-`tests/` und `core/pypdf2/` gegen die Grammatik `2.7` parsen.
+Python-2.7-Syntax (IronPython):
+
+```bash
+pip install parso==0.7.1 && python tools/py27_syntax_check.py
+```

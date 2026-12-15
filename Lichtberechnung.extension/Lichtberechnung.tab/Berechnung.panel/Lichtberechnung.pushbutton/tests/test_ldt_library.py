@@ -145,3 +145,22 @@ class TestLdtLibrary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLocalSettings(unittest.TestCase):
+
+    def test_local_file_overrides_and_merges(self):
+        import tempfile, shutil, json as _json
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "config"))
+            with open(os.path.join(tmp, "config", "settings.json"), "w", encoding="utf-8") as f:
+                _json.dump({"ldt_library_paths": ["A"], "result_parameters": {"em": "LB_Em", "ugr": "LB_UGR"}}, f)
+            with open(os.path.join(tmp, "config", "settings.local.json"), "w", encoding="utf-8") as f:
+                _json.dump({"ldt_library_paths": ["B"], "result_parameters": {"ugr": "Blendung"}}, f)
+            s = load_tool_settings(tmp)
+            self.assertEqual(s["ldt_library_paths"], ["B"])
+            self.assertEqual(s["result_parameters"]["em"], "LB_Em")
+            self.assertEqual(s["result_parameters"]["ugr"], "Blendung")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

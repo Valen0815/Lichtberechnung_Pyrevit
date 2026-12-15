@@ -47,15 +47,26 @@ DEFAULT_SETTINGS = {
 def load_tool_settings(tool_dir):
     """Reads config/settings.json; missing keys get DEFAULT_SETTINGS values."""
     settings = dict(DEFAULT_SETTINGS)
-    path = os.path.join(tool_dir, "config", "settings.json")
-    if os.path.exists(path):
+    # settings.json kommt mit dem Tool (Git), settings.local.json ist die eigene
+    # Anpassung und wird bei Updates nicht überschrieben (PLAN.md 4.4).
+    for name in ("settings.json", "settings.local.json"):
+        path = os.path.join(tool_dir, "config", name)
+        if not os.path.exists(path):
+            continue
         try:
             with io.open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict):
-                settings.update(data)
         except Exception:
-            pass
+            continue
+        if not isinstance(data, dict):
+            continue
+        for key, value in data.items():
+            if isinstance(value, dict) and isinstance(settings.get(key), dict):
+                merged = dict(settings[key])
+                merged.update(value)
+                settings[key] = merged
+            else:
+                settings[key] = value
     paths = settings.get("ldt_library_paths") or []
     if isinstance(paths, (str, type(u""))):
         paths = [paths]
