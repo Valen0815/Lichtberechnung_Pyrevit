@@ -113,33 +113,41 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Phase 3 – Bedienung schnell und einfach
 
-- [ ] **3.1 Standardablauf in 3 Schritten**, Expertenoptionen eingeklappt:
-  1. Leuchtentypen → LDT zuordnen (Projekt-Leuchten mit Ampel: LDT ok / fehlt / Lichtstrom fehlt)
-  2. Raumliste mit Spalten Raumtyp · Soll · Ist · U0 · UGR · Status (✓ / ✗ / veraltet / Raumtyp fehlt)
-  3. „Alle berechnen“ → „Bericht“
-
-  Raster, Patchgröße, Indirektverfahren und Randzone kommen in einen Expander
-  „Erweitert“ mit normgerechten Standardwerten.
-- [ ] **3.2 Ergebnisse in Revit zurückschreiben** (Em, U0, UGR, Status als
-  Parameter am MEP-Raum), damit sie über Farbschema und Raumstempel im Plan
-  sichtbar sind.
-- [ ] **3.3 LDT-Bibliothek**: Konfigurierbarer Büro-/Projektordner,
-  projektrelative Pfade (heute absolute Pfade in der JSON), optional Zuordnung
-  über einen Typparameter „LDT-Datei“ in der Revit-Familie.
-- [ ] **3.4 „Nur veraltete neu berechnen“**: Den vorhandenen Fingerprint nutzen,
-  um geänderte Räume und Leuchten in der Liste anzuzeigen.
-- [ ] **3.5 Performance und Abbrechen**: Abbrechen-Knopf. Formfaktoren pro
-  Raumgeometrie cachen, damit sich die Berechnung nach einer reinen
-  Leuchtenänderung schneller wiederholen lässt. Patchgröße an die Raumgröße
-  anpassen.
-- [ ] **3.6 Fehler sichtbar machen**: Zahlreiche `except: pass` verschlucken
-  Probleme. → Warnungen pro Raum sammeln und in Liste und Bericht anzeigen.
+- [x] **3.1 Standardablauf in 3 Schritten**: Schrittleiste oben (1 Leuchten
+  zuordnen · 2 Räume prüfen · 3 Berechnen & Bericht) mit Zählern, Raumfilter
+  (nicht erfüllt / veraltet / Raumtyp fehlt / nicht berechnet / mit Hinweisen),
+  Raster, Patchgröße, Indirektverfahren und Randzone im Expander „Erweitert“.
+  Mehrraum-Tabelle mit Raumtyp, UGR, Status und Hinweisen.
+- [x] **3.2 Ergebnisse in Revit zurückschreiben**: Knopf „Ergebnisse in Revit
+  schreiben“ (angehakte, sonst alle berechneten Räume) über ein `ExternalEvent`.
+  Felder Em, Soll, U0, UGR, Status, Raumtyp, Hinweise, Zeitpunkt; Parameternamen
+  in `config/settings.json` (`result_parameters`, leer = nicht schreiben).
+  Parameter werden nicht angelegt, fehlende, schreibgeschützte und von anderen
+  ausgeliehene Räume werden gemeldet. Gemeinsame Parameter zum Anlegen:
+  `config/Lichtberechnung_SharedParameters.txt` (Kategorie MEP-Räume, Exemplar).
+  Optional automatisch nach jeder Berechnung (`write_results_after_calculation`).
+- [x] **3.3 LDT-Bibliothek**: Projektordner `<Zentraldatei-Ordner>/Lichtberechnung/LDT`,
+  Büro-Bibliotheken in `config/settings.json` (`ldt_library_paths`), relative
+  Pfade, Suche nach Dateinamen, Typparameter der Familie als Hinweis.
+  Reihenfolge: Einzelleuchte → Typzuordnung → Revit-Parameter → Katalog (nur
+  Einträge mit `auto_assign: true`). Namensähnlichkeit nur noch über den Knopf
+  „Auto-Erkennung“ mit Liste zum Prüfen.
+- [x] **3.4 „Nur geänderte & neue berechnen“**: Fingerprint (Geometrie, Leuchten,
+  LDT, Einstellungen) erkennt veraltete Räume; Status „Veraltet“ in der Liste.
+  Hinweis: Nach dem Update erscheinen alte Ergebnisse einmalig als veraltet.
+- [x] **3.5 Performance und Abbrechen**: Abbrechen-Knopf; Verdeckungstest der
+  Radiosity in konvexen Räumen übersprungen (2–3× schneller, gleiche Werte);
+  Patchgröße „Automatisch“ nach Raumgröße. Offen: Formfaktoren cachen.
+- [x] **3.6 Fehler sichtbar machen**: Status und Hinweise je Raum (Liste,
+  Tooltip, Tabelle, Bericht) aus einer gemeinsamen Bewertung (`core/status.py`):
+  „Erfüllt“ heißt jetzt alle Prüfungen (Em, U0, Teilflächen, Wand, Decke, UGR, Ev),
+  im Bericht genauso. Nicht berechnete Räume werden gesammelt gemeldet.
 
 ## Phase 4 – Stabilität im Teambetrieb
 
 - [ ] **4.1 Revit-API aus dem nicht-modalen Fenster** (Zeigen im Modell,
-  Bildexport fürs Deckblatt, Parameter schreiben) über `ExternalEvent`
-  ausführen. Heute laufen die Aufrufe außerhalb des API-Kontexts und können
+  Bildexport fürs Deckblatt) über `ExternalEvent` ausführen
+  (`revit_adapter/external_event.py`, für das Schreiben der Parameter schon im Einsatz). Heute laufen die Aufrufe außerhalb des API-Kontexts und können
   sporadisch fehlschlagen.
 - [ ] **4.2 Projektdatei bei Worksharing**: Die JSON neben der Zentraldatei wird
   beim Speichern komplett überschrieben, gleichzeitiges Arbeiten mehrerer Nutzer
@@ -170,8 +178,9 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 
 ## Offene Fragen
 
-- Sollen die Ergebnisse als Parameter in die MEP-Räume geschrieben werden (3.2)?
-  Wenn ja: Gibt es im Büro schon gemeinsame Parameter dafür?
+- 3.2: Gibt es im Büro schon gemeinsame Parameter für Beleuchtungsstärke usw.?
+  Dann die Namen in `config/settings.json` eintragen statt die mitgelieferten
+  `LB_…`-Parameter anzulegen.
 
 ## Prüfen vor jedem Commit
 

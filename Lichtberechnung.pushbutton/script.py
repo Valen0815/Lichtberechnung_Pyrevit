@@ -49,7 +49,8 @@ from core.report import (
     generate_multi_room_html_report, export_multi_room_pdf
 )
 from core.report import clean_source_label
-from core.ldt_library import LdtLibrary
+from core.ldt_library import LdtLibrary, load_tool_settings
+from core.result_parameters import parameter_assignments, has_result
 from core.storage import get_project_storage_info, load_project_cache, save_project_cache, compute_room_fingerprint
 from core.room_types import (
     find_room_type, find_type_by_name, apply_room_type, settings_for_room_type,
@@ -66,6 +67,8 @@ from revit_adapter.common import (
 )
 from revit_adapter.space_extractor import SpaceExtractor, get_level_elevation_ft
 from revit_adapter.fixture_extractor import FixtureExtractor
+from revit_adapter.external_event import RevitActionQueue
+from revit_adapter.result_writer import write_room_results
 
 from ui.viewmodels import (
     RoomCategoryItem, RoomTypeItem, RoomViewModel, LuminaireViewModel,
@@ -93,7 +96,10 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         self.doc = revit.doc
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
-        self.ldt_library = LdtLibrary(self.storage_dir, cur_dir)
+        self.tool_settings = load_tool_settings(cur_dir)
+        self.ldt_library = LdtLibrary(self.storage_dir, cur_dir, self.tool_settings)
+        # Schreibzugriffe aus dem modelllosen Fenster laufen über ein ExternalEvent (PLAN.md 3.2)
+        self.revit_actions = RevitActionQueue()
         self.room_models = []
         self.all_fixtures_elements = None  # Cache on demand
         self.cached_fixture_tuples = None
@@ -130,6 +136,10 @@ class LichtberechnungWindow(forms.WPFWindow):
         global _active_window
         try:
             self.save_cache(force=False)
+        except Exception:
+            pass
+        try:
+            self.revit_actions.dispose()
         except Exception:
             pass
         _active_window = None
@@ -506,6 +516,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.BtnReloadModel.Click += self.OnReloadModelClick
         if hasattr(self, "BtnCalculateChanged") and self.BtnCalculateChanged:
             self.BtnCalculateChanged.Click += self.OnCalculateChangedClick
+        if hasattr(self, "BtnWriteToRevit") and self.BtnWriteToRevit:
+            self.BtnWriteToRevit.Click += self.OnWriteToRevitClick
         if hasattr(self, "BtnCancelCalculation") and self.BtnCancelCalculation:
             self.BtnCancelCalculation.Click += self.OnCancelCalculationClick
         if hasattr(self, "CboRoomFilter") and self.CboRoomFilter:
@@ -1934,6 +1946,61 @@ class LichtberechnungWindow(forms.WPFWindow):
             return
         self.OnCalculateClick(None, None, target_rooms=need)
 
+    # ------------------------------------------------------------------
+    # Ergebnisse in Revit schreiben (PLAN.md 3.2)
+    # ------------------------------------------------------------------
+    def rooms_for_writing(self):
+        """Checked rooms with a result, else all rooms with a result."""
+        checked = [r for r in self.checked_rooms() if has_result(r)]
+        if checked:
+            return checked
+        return [r for r in self.room_models if has_result(r)]
+
+    def OnWriteToRevitClick(self, sender, e):
+        rooms = self.rooms_for_writing()
+        if not rooms:
+            forms.alert(u"Es gibt noch keine berechneten Räume.", title=u"Ergebnisse in Revit schreiben")
+            return
+        self.write_results_to_revit(rooms)
+
+    def write_results_to_revit(self, rooms, quiet=False):
+        """
+        Writes the results of rooms into the parameters configured in
+        config/settings.json. quiet: only report problems.
+        """
+        mapping = self.tool_settings.get("result_parameters")
+        entries = []
+        for vm in rooms:
+            assignments = parameter_assignments(vm, mapping)
+            if assignments:
+                entries.append((vm.space_elem, self._room_label(vm), assignments))
+        if not entries:
+            if not quiet:
+                forms.alert(u"Keine Ergebnisparameter konfiguriert (config/settings.json, result_parameters).",
+                            title=u"Ergebnisse in Revit schreiben")
+            return
+        doc = self.doc
+        self.TxtStatus.Text = u"Schreibe Ergebnisse von {} Räumen in Revit ...".format(len(entries))
+
+        def _write(uiapp):
+            return write_room_results(doc, entries, DB)
+
+        def _done(report, error):
+            if error is not None:
+                log_error(u"Ergebnisse konnten nicht geschrieben werden: {}".format(error), exc=error)
+                self.TxtStatus.Text = u"Ergebnisse konnten nicht geschrieben werden."
+                forms.alert(u"Ergebnisse konnten nicht geschrieben werden:\n{}".format(error),
+                            title=u"Ergebnisse in Revit schreiben")
+                return
+            self.TxtStatus.Text = u"Ergebnisse in Revit geschrieben: {} Räume.".format(report.rooms_written)
+            for line in report.message_lines()[1:]:
+                if line.strip():
+                    log_warning(line)
+            if not quiet or not report.ok:
+                forms.alert(u"\n".join(report.message_lines()), title=u"Ergebnisse in Revit schreiben")
+
+        self.revit_actions.run(_write, _done)
+
     def checked_rooms(self):
         """Checked, active rooms (restricted to the search filter, if any)."""
         search = (self.TxtSearchRoom.Text or "").strip().lower()
@@ -1972,6 +2039,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
         total = len(selected_rooms)
         calculated_count = 0
+        calculated_vms = []
         skipped_no_type = []
         skipped_no_geometry = []
         failed_rooms = []
@@ -2039,6 +2107,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
                 self.calculation_results[room_vm.Id] = result
                 calculated_count += 1
+                calculated_vms.append(room_vm)
             except CalculationCancelled:
                 cancelled = True
                 break
@@ -2061,6 +2130,9 @@ class LichtberechnungWindow(forms.WPFWindow):
             report.append((u"Keine berechenbare Geometrie (Raum nicht platziert oder nicht umschlossen):", skipped_no_geometry))
         if report:
             forms.alert(self._format_room_report(report), title=u"Nicht alle Räume berechnet")
+
+        if calculated_vms and self.tool_settings.get("write_results_after_calculation"):
+            self.write_results_to_revit(calculated_vms, quiet=True)
 
         # Update Multi-Room Grid according to active export scope
         self.refresh_multi_room_grid()

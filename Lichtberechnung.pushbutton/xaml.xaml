@@ -237,6 +237,7 @@
                         <Button x:Name="BtnCalculateChanged" Content="⟳ Nur geänderte &amp; neue berechnen" Style="{StaticResource SecondaryButton}" Height="32" Margin="0,0,0,6" ToolTip="Liest die Räume (angehakte, sonst alle) neu aus Revit und berechnet nur Räume, deren Geometrie, Leuchten oder Einstellungen sich geändert haben oder die noch nicht berechnet sind."/>
                         <Button x:Name="BtnCancelCalculation" Content="■ Abbrechen" Style="{StaticResource DangerButton}" Height="32" Margin="0,0,0,8" Visibility="Collapsed" ToolTip="Beendet die Berechnung nach dem laufenden Rechenschritt"/>
                         <Button x:Name="BtnExportPdf" Content="📑 DIN A4 PDF exportieren" Style="{StaticResource PrimaryButton}" Height="34" Margin="0,0,0,6" ToolTip="Exportiert einen druckfertigen Nachweis direkt als DIN A4 PDF"/>
+                        <Button x:Name="BtnWriteToRevit" Content="⇩ Ergebnisse in Revit schreiben" Style="{StaticResource SecondaryButton}" Height="28" Margin="0,0,0,6" ToolTip="Schreibt Em, Soll, U0, UGR, Status, Raumtyp und Hinweise der angehakten (sonst aller) berechneten Räume in die Parameter der MEP-Räume. Parameternamen in config/settings.json; fehlende Parameter werden gemeldet, nicht angelegt."/>
                         <Button x:Name="BtnExportReport" Content="🌐 HTML-Bericht öffnen" Style="{StaticResource SecondaryButton}" Height="28" ToolTip="Öffnet die interaktive HTML-Webansicht im Standardbrowser"/>
                     </StackPanel>
                 </Grid>

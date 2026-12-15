@@ -16,7 +16,8 @@ Jetzt:
 - Optional liefert ein Typparameter der Leuchtenfamilie (z. B. "LDT-Datei") den
   Dateinamen; er wird genauso in den Bibliotheken gesucht.
 
-Einstellungen in config/settings.json (siehe DEFAULT_SETTINGS).
+Einstellungen des Tools in config/settings.json (siehe DEFAULT_SETTINGS), auch die
+der Ergebnisparameter (PLAN.md 3.2).
 Keine Revit-Abhängigkeiten, Python 2.7 / IronPython kompatibel.
 """
 
@@ -36,6 +37,10 @@ DEFAULT_SETTINGS = {
     "ldt_library_paths": [],
     # Zugewiesene LDT/IES-Dateien und Datenblätter in den Projektordner kopieren
     "copy_files_to_project": True,
+    # Ergebnisparameter am MEP-Raum (PLAN.md 3.2), siehe core/result_parameters.py
+    "result_parameters": {},
+    # Nach "Berechnen" die Ergebnisse sofort in die Räume schreiben
+    "write_results_after_calculation": False,
 }
 
 
@@ -55,6 +60,9 @@ def load_tool_settings(tool_dir):
     if isinstance(paths, (str, type(u""))):
         paths = [paths]
     settings["ldt_library_paths"] = [os.path.expandvars(os.path.expanduser(p)) for p in paths if p]
+    from .result_parameters import normalize_parameter_mapping
+    settings["result_parameters"] = normalize_parameter_mapping(settings.get("result_parameters"))
+    settings["write_results_after_calculation"] = bool(settings.get("write_results_after_calculation"))
     return settings
 
 

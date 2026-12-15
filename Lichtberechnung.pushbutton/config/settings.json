@@ -1,5 +1,17 @@
 {
   "_hinweis": "Einstellungen der Lichtberechnung. ldt_library_paths: Büro-Bibliotheken mit LDT/IES-Dateien (z. B. Netzlaufwerk), werden zusätzlich zum Projektordner nach Dateinamen durchsucht. copy_files_to_project: zugewiesene LDT/IES-Dateien und Datenblätter werden nach <Ordner der Zentraldatei>/Lichtberechnung/LDT bzw. /Datenblaetter kopiert und relativ gespeichert.",
   "ldt_library_paths": [],
-  "copy_files_to_project": true
+  "copy_files_to_project": true,
+  "_hinweis_ergebnisse": "result_parameters: Namen der Parameter am MEP-Raum, in die 'In Revit schreiben' die Ergebnisse schreibt. Leerer Name = Feld nicht schreiben. Die Parameter werden nicht automatisch angelegt: als Projektparameter (Kategorie MEP-Räume, Exemplar) anlegen, z. B. aus config/Lichtberechnung_SharedParameters.txt. LB_Em/LB_Em_Soll dürfen Zahl oder Beleuchtungsstärke sein. write_results_after_calculation: nach jeder Berechnung automatisch schreiben.",
+  "result_parameters": {
+    "em": "LB_Em",
+    "em_target": "LB_Em_Soll",
+    "u0": "LB_U0",
+    "ugr": "LB_UGR",
+    "status": "LB_Status",
+    "room_type": "LB_Raumtyp",
+    "issues": "LB_Hinweise",
+    "calculated_at": "LB_Berechnet_am"
+  },
+  "write_results_after_calculation": false
 }

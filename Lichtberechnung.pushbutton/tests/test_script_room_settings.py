@@ -200,6 +200,8 @@ def _make_window():
     w._is_dirty = False
     w._suppress_category_event = False
     w._loading_room_inputs = False
+    w.tool_settings = script.load_tool_settings(parent_dir)
+    w.revit_actions = script.RevitActionQueue()  # ohne Revit: läuft sofort
     w.load_configurations()
     w.CboNormProfile.SelectedIndex = 0      # DIN EN 12464-1
     w.CboGridSpacing.SelectedIndex = 3      # 1,00 m (schnell)
@@ -470,3 +472,70 @@ class TestPhotometryAssignment(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _FakeWriteReport(object):
+    def __init__(self, n):
+        self.rooms_written = n
+        self.ok = True
+
+    def message_lines(self):
+        return [u"{} Räume aktualisiert (0 Werte).".format(self.rooms_written)]
+
+
+class TestWriteResultsToRevit(unittest.TestCase):
+    """PLAN.md 3.2: Ergebnisse über die Aktionswarteschlange in die MEP-Räume schreiben."""
+
+    def setUp(self):
+        del ALERTS[:]
+        self.w = _make_window()
+        self.office = _room(u"Büro", "4.01")
+        self.corridor = _room(u"Flur", "4.02")
+        self.office.space_elem = "ELEM-4.01"
+        self.corridor.space_elem = "ELEM-4.02"
+        self.w.room_models = [self.office, self.corridor]
+        self.w.active_room_vm = self.office
+        _select_type(self.w, OFFICE)
+        self.calls = []
+
+        def _fake_write(doc, entries, DB):
+            self.calls.append(entries)
+            return _FakeWriteReport(len(entries))
+        self._patch = mock.patch.object(script, "write_room_results", _fake_write)
+        self._patch.start()
+
+    def tearDown(self):
+        self._patch.stop()
+
+    def test_nothing_calculated(self):
+        self.w.OnWriteToRevitClick(None, None)
+        self.assertEqual(self.calls, [])
+        self.assertTrue(any(u"keine berechneten" in m for m, _t in ALERTS))
+
+    def test_writes_calculated_rooms_with_configured_names(self):
+        self.w.OnCalculateClick(None, None, target_rooms=[self.office, self.corridor])
+        del ALERTS[:]
+        self.w.OnWriteToRevitClick(None, None)
+        self.assertEqual(len(self.calls), 1)
+        entries = self.calls[0]
+        self.assertEqual([e[0] for e in entries], ["ELEM-4.01", "ELEM-4.02"])
+        values = dict((name, value) for name, _k, value in entries[1][2])
+        self.assertAlmostEqual(values[u"LB_Em_Soll"], 100.0)
+        self.assertEqual(values[u"LB_Raumtyp"], CORRIDOR)
+        self.assertIn(values[u"LB_Status"], (u"Erfüllt", u"Nicht erfüllt"))
+        self.assertTrue(any(u"2 Räume aktualisiert" in m for m, _t in ALERTS))
+        self.assertIn(u"geschrieben", self.w.TxtStatus.Text)
+
+    def test_checked_rooms_only(self):
+        self.w.OnCalculateClick(None, None, target_rooms=[self.office, self.corridor])
+        self.corridor.IsSelected = True
+        self.w.OnWriteToRevitClick(None, None)
+        self.assertEqual([e[0] for e in self.calls[0]], ["ELEM-4.02"])
+
+    def test_auto_write_after_calculation(self):
+        self.w.tool_settings["write_results_after_calculation"] = True
+        del ALERTS[:]
+        self.w.OnCalculateClick(None, None, target_rooms=[self.corridor])
+        self.assertEqual([e[0] for e in self.calls[0]], ["ELEM-4.02"])
+        # stiller Modus: keine Meldung, wenn alles geschrieben wurde
+        self.assertFalse(any(t == u"Ergebnisse in Revit schreiben" for _m, t in ALERTS))
