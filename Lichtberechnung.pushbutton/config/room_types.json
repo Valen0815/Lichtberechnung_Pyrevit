@@ -1,0 +1,1031 @@
+{
+  "categories": [
+    {
+      "name": "Ausbildungsstätten (Schulen & Hochschulen)",
+      "types": [
+        {
+          "name": "Unterrichtsräume (Grund- u. weiterführende Schulen)",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Klassenzimmer)"
+        },
+        {
+          "name": "Unterrichtsräume für Abendklassen & Erwachsenenbildung",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Abendklassen)"
+        },
+        {
+          "name": "Hörsäle",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Hörsäle)"
+        },
+        {
+          "name": "Wandtafel / Tafelbereich",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Wandtafel)"
+        },
+        {
+          "name": "Demonstrationstisch",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Demonstrationstisch)"
+        },
+        {
+          "name": "Zeichensäle / Kunstschulen",
+          "target_lux": 750.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Zeichensäle Kunst/Technik)"
+        },
+        {
+          "name": "Zeichensäle (allgemein)",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Zeichensäle)"
+        },
+        {
+          "name": "Übungsräume und Laboratorien",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Laboratorien)"
+        },
+        {
+          "name": "Handarbeitsräume & Lehrwerkstätten",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Werkstätten)"
+        },
+        {
+          "name": "Computer- und Sprachlabore",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: EDV-Räume)"
+        },
+        {
+          "name": "Musikübungsräume",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Musikräume)"
+        },
+        {
+          "name": "Lehrerzimmer",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Ausbildungsstätten: Lehrerzimmer)"
+        },
+        {
+          "name": "Bibliotheken - Lesebereiche",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Bibliotheken: Lesebereich)"
+        },
+        {
+          "name": "Bibliotheken - Bücherregale",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Bibliotheken: Bücherregale)"
+        },
+        {
+          "name": "Sporthallen & Gymnastikräume",
+          "target_lux": 300.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Sporthallen allgemeine Nutzung)"
+        }
+      ]
+    },
+    {
+      "name": "Kindergärten & Vorschulen",
+      "types": [
+        {
+          "name": "Spielzimmer",
+          "target_lux": 300.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Kindergärten: Spielzimmer)"
+        },
+        {
+          "name": "Krippenräume",
+          "target_lux": 300.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Kindergärten: Krippenräume)"
+        },
+        {
+          "name": "Bastelräume (Handarbeitsräume)",
+          "target_lux": 300.0,
+          "calc_height": 0.50,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Kindergärten: Bastelräume)"
+        }
+      ]
+    },
+    {
+      "name": "Büros & Verwaltung",
+      "types": [
+        {
+          "name": "Schreiben, Lesen, Datenverarbeitung (Standard-Büro)",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Büros: Schreiben/Lesen/EDV)"
+        },
+        {
+          "name": "CAD-Arbeitsplätze",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Büros: CAD-Arbeitsplätze)"
+        },
+        {
+          "name": "Technisches Zeichnen",
+          "target_lux": 750.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Büros: Technisches Zeichnen)"
+        },
+        {
+          "name": "Konferenz- und Besprechungsräume",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Büros: Besprechung)"
+        },
+        {
+          "name": "Ablegen, Kopieren, Büro-Verkehrszonen",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Büros: Kopieren/Ablegen)"
+        },
+        {
+          "name": "Empfangstheke",
+          "target_lux": 300.0,
+          "calc_height": 0.85,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Büros: Empfang)"
+        },
+        {
+          "name": "Archive",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Büros: Archive)"
+        }
+      ]
+    },
+    {
+      "name": "Gesundheitseinrichtungen",
+      "types": [
+        {
+          "name": "Bettenzimmer - Allgemeinbeleuchtung",
+          "target_lux": 100.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Bettenzimmer Allgemein)"
+        },
+        {
+          "name": "Bettenzimmer - Lesebeleuchtung",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Lesebeleuchtung)"
+        },
+        {
+          "name": "Bettenzimmer - Untersuchung & Behandlung",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Untersuchung am Bett)"
+        },
+        {
+          "name": "Untersuchungsräume allgemein",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Untersuchungsräume)"
+        },
+        {
+          "name": "Untersuchung & Behandlung (speziell)",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Spezielle Behandlung)"
+        },
+        {
+          "name": "OP-Vorbereitungs- und Aufwachräume",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (OP-Bereich: Vorbereitung/Aufwach)"
+        },
+        {
+          "name": "Operationsräume (Umfeld)",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (OP-Bereich: OP-Raum)"
+        },
+        {
+          "name": "Intensivstation - Allgemeinbeleuchtung",
+          "target_lux": 100.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Intensivstation: Allgemein)"
+        },
+        {
+          "name": "Intensivstation - Untersuchung",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Intensivstation: Untersuchung)"
+        },
+        {
+          "name": "Dialyse, Dermatologie & Bäder",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Behandlungsräume)"
+        },
+        {
+          "name": "Zahnärztliche Behandlung (Patientenbereich)",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Zahnarzt: Patientenbereich)"
+        },
+        {
+          "name": "Laboratorien und Apotheken",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Gesundheit: Labore & Apotheken)"
+        },
+        {
+          "name": "Warteräume",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Gesundheit: Warteräume)"
+        },
+        {
+          "name": "Flure (Tag)",
+          "target_lux": 200.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Flure Tag)"
+        },
+        {
+          "name": "Flure (Nacht)",
+          "target_lux": 50.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Krankenhaus: Flure Nacht)"
+        }
+      ]
+    },
+    {
+      "name": "Verkehrszonen & Erschließung",
+      "types": [
+        {
+          "name": "Verkehrsflächen und Flure",
+          "target_lux": 100.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Verkehrszonen: Flure)"
+        },
+        {
+          "name": "Treppen, Rolltreppen, Fahrbänder",
+          "target_lux": 150.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Verkehrszonen: Treppen)"
+        },
+        {
+          "name": "Laderampen und Ladebereiche",
+          "target_lux": 150.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Verkehrszonen: Laderampen)"
+        },
+        {
+          "name": "Eingangshallen",
+          "target_lux": 100.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Verkehrszonen: Eingangshallen)"
+        }
+      ]
+    },
+    {
+      "name": "Pausen-, Sanitär- und Erste-Hilfe-Räume",
+      "types": [
+        {
+          "name": "Kantinen & Teeküchen",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Pausenräume: Kantinen)"
+        },
+        {
+          "name": "Pausenräume",
+          "target_lux": 100.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Pausenräume)"
+        },
+        {
+          "name": "Garderoben, Waschräume & Toiletten/WC",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Sanitärräume)"
+        },
+        {
+          "name": "Sanitätsräume & Med. Betreuung",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Erste-Hilfe-Räume)"
+        }
+      ]
+    },
+    {
+      "name": "Kontroll- & Technikräume",
+      "types": [
+        {
+          "name": "Technikräume / Schaltgeräteräume",
+          "target_lux": 200.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Kontrollräume: Haustechnik)"
+        },
+        {
+          "name": "Schaltwarten / Leitstände",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Kontrollräume: Leitwarten)"
+        }
+      ]
+    },
+    {
+      "name": "Lager- und Kühlräume",
+      "types": [
+        {
+          "name": "Vorrats- und Lagerräume",
+          "target_lux": 100.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Lagerräume allgemein)"
+        },
+        {
+          "name": "Versand- und Verpackungsbereiche",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Versand/Verpackung)"
+        },
+        {
+          "name": "Regallager - Fahrwege mit Personenverkehr",
+          "target_lux": 150.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Hochregallager)"
+        }
+      ]
+    },
+    {
+      "name": "Industrie & Werkstätten",
+      "types": [
+        {
+          "name": "Werkstatt - Schweißen & Grobbearbeitung",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Metallbearbeitung: Schweißen)"
+        },
+        {
+          "name": "Werkstatt - Feine Maschinenarbeit & Schleifen",
+          "target_lux": 500.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Metallbearbeitung: Schleifen)"
+        },
+        {
+          "name": "Präzisions- und Mikromechanik / Elektronik",
+          "target_lux": 1000.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Präzisionsmechanik)"
+        },
+        {
+          "name": "Holzbearbeitung - Hobelbank & Zusammenbau",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Holzbearbeitung: Hobelbank)"
+        },
+        {
+          "name": "Bäckereien - Back- und Vorbereitungsräume",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Bäckereien)"
+        },
+        {
+          "name": "Großküchen & Gastronomieküchen",
+          "target_lux": 500.0,
+          "calc_height": 0.85,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Küchen: Speisenzubereitung)"
+        }
+      ]
+    },
+    {
+      "name": "Restaurants und Hotels",
+      "types": [
+        {
+          "name": "Restaurants & Speiseräume",
+          "target_lux": 200.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Gastronomie: Speiseräume)"
+        },
+        {
+          "name": "Buffet",
+          "target_lux": 300.0,
+          "calc_height": 0.85,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Gastronomie: Buffet)"
+        },
+        {
+          "name": "Empfangs- und Portiertheke",
+          "target_lux": 300.0,
+          "calc_height": 0.85,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Hotel: Rezeption)"
+        }
+      ]
+    },
+    {
+      "name": "Verkaufsräume",
+      "types": [
+        {
+          "name": "Verkaufsbereich / Ladenfläche",
+          "target_lux": 300.0,
+          "calc_height": 0.75,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12464-1 (Handel: Verkaufsbereich)"
+        },
+        {
+          "name": "Kassenbereich & Packtisch",
+          "target_lux": 500.0,
+          "calc_height": 0.85,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.25,
+          "standard": "DIN EN 12464-1 (Handel: Kassen)"
+        }
+      ]
+    },
+    {
+      "name": "Parkgaragen",
+      "types": [
+        {
+          "name": "Ein- und Ausfahrtwege (Tag)",
+          "target_lux": 300.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 0.50,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Parkgaragen: Einfahrten Tag)"
+        },
+        {
+          "name": "Fahrwege & Parkflächen",
+          "target_lux": 75.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.50,
+          "rho_walls": 0.30,
+          "rho_floor": 0.20,
+          "wall_zone": 0.00,
+          "standard": "DIN EN 12464-1 (Parkgaragen: Stellflächen)"
+        }
+      ]
+    },
+    {
+      "name": "Sportstätten (DIN EN 12193)",
+      "types": [
+        {
+          "name": "Klasse I (Hochleistungswettkämpfe)",
+          "target_lux": 500.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12193 (Sport: Klasse I)"
+        },
+        {
+          "name": "Klasse II (Wettkämpfe mittleres Niveau / Training)",
+          "target_lux": 300.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12193 (Sport: Klasse II)"
+        },
+        {
+          "name": "Klasse III (Schul- und Freizeitsport)",
+          "target_lux": 200.0,
+          "calc_height": 0.00,
+          "maintenance_factor": 0.80,
+          "grid_spacing": 1.00,
+          "rho_ceiling": 0.70,
+          "rho_walls": 0.50,
+          "rho_floor": 0.20,
+          "wall_zone": 0.50,
+          "standard": "DIN EN 12193 (Sport: Klasse III)"
+        }
+      ]
+    }
+  ],
+  "room_types": [
+    {
+      "name": "Büro",
+      "target_lux": 500.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.50,
+      "standard": "DIN EN 12464-1 (Büros: Schreiben/Lesen/EDV)"
+    },
+    {
+      "name": "Besprechungsraum",
+      "target_lux": 500.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.50,
+      "standard": "DIN EN 12464-1 (Büros: Besprechung)"
+    },
+    {
+      "name": "Flur / Verkehrswege",
+      "target_lux": 100.0,
+      "calc_height": 0.00,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.00,
+      "standard": "DIN EN 12464-1 (Verkehrszonen: Flure)"
+    },
+    {
+      "name": "Treppenhaus",
+      "target_lux": 150.0,
+      "calc_height": 0.00,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.00,
+      "standard": "DIN EN 12464-1 (Verkehrszonen: Treppen)"
+    },
+    {
+      "name": "WC / Sanitärräume",
+      "target_lux": 200.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.25,
+      "standard": "DIN EN 12464-1 (Sanitärräume)"
+    },
+    {
+      "name": "Küche / Teeküche",
+      "target_lux": 500.0,
+      "calc_height": 0.85,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.25,
+      "standard": "DIN EN 12464-1 (Küchen)"
+    },
+    {
+      "name": "Lager / Archiv",
+      "target_lux": 100.0,
+      "calc_height": 0.00,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 1.00,
+      "rho_ceiling": 0.50,
+      "rho_walls": 0.30,
+      "rho_floor": 0.20,
+      "wall_zone": 0.00,
+      "standard": "DIN EN 12464-1 (Lagerräume)"
+    },
+    {
+      "name": "Technikraum",
+      "target_lux": 200.0,
+      "calc_height": 0.00,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.50,
+      "rho_walls": 0.30,
+      "rho_floor": 0.20,
+      "wall_zone": 0.00,
+      "standard": "DIN EN 12464-1 (Technikräume)"
+    },
+    {
+      "name": "Werkstatt",
+      "target_lux": 300.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.50,
+      "rho_walls": 0.30,
+      "rho_floor": 0.20,
+      "wall_zone": 0.50,
+      "standard": "DIN EN 12464-1 (Werkstätten)"
+    },
+    {
+      "name": "Schule / Klassenzimmer",
+      "target_lux": 300.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.50,
+      "standard": "DIN EN 12464-1 (Ausbildungsstätten: Klassenzimmer)"
+    },
+    {
+      "name": "Hörsaal",
+      "target_lux": 500.0,
+      "calc_height": 0.75,
+      "maintenance_factor": 0.80,
+      "grid_spacing": 0.50,
+      "rho_ceiling": 0.70,
+      "rho_walls": 0.50,
+      "rho_floor": 0.20,
+      "wall_zone": 0.50,
+      "standard": "DIN EN 12464-1 (Ausbildungsstätten: Hörsäle)"
+    }
+  ]
+}

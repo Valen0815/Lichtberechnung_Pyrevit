@@ -1,0 +1,436 @@
+# -*- coding: utf-8 -*-
+"""
+Persistence and cache management for Lichtberechnung project data.
+Saves room calculation results, user settings, and luminaire type mappings
+directly next to the Revit model in a 'Lichtberechnung' directory.
+Target environment: CPython 3.12 (pyRevit CEngines / Standard Engine).
+"""
+
+import os
+import re
+import json
+import codecs
+import hashlib
+from core.logger import log_info
+
+try:
+    import System
+except Exception:
+    System = None
+
+
+def get_project_storage_info(doc, fallback_dir=None):
+    """
+    Determines the project directory and file path for storing calculation data.
+    The data is stored in a dedicated folder 'Lichtberechnung' located directly next
+    to the Revit Central File (Zentraldatei) or the local project file (.rvt).
+
+    Returns (storage_dir, json_file_path, project_name)
+    """
+    proj_path = None
+    if doc:
+        # 1. Try worksharing central model path (Zentraldatei auf Server/Netzlaufwerk)
+        try:
+            if getattr(doc, "IsWorkshared", False):
+                model_path = doc.GetWorksharingCentralModelPath()
+                if model_path:
+                    try:
+                        from Autodesk.Revit import DB
+                        user_path = DB.ModelPathUtils.ConvertModelPathToUserVisiblePath(model_path)
+                    except Exception:
+                        from pyrevit import DB
+                        user_path = DB.ModelPathUtils.ConvertModelPathToUserVisiblePath(model_path)
+                    if user_path and not user_path.lower().startswith("cloud:"):
+                        proj_path = user_path
+        except Exception:
+            pass
+
+        # 2. Try doc.PathName (local project file or non-workshared model)
+        if not proj_path or not os.path.isabs(proj_path):
+            try:
+                p_name = getattr(doc, "PathName", "")
+                if p_name and os.path.isabs(p_name):
+                    proj_path = p_name
+            except Exception:
+                pass
+
+    if proj_path and os.path.exists(os.path.dirname(proj_path)):
+        base_dir = os.path.dirname(proj_path)
+        storage_dir = os.path.join(base_dir, "Lichtberechnung")
+        proj_name = os.path.splitext(os.path.basename(proj_path))[0]
+    else:
+        # Fallback if model is unsaved
+        if fallback_dir:
+            storage_dir = os.path.join(fallback_dir, "config", "Lichtberechnung")
+        else:
+            storage_dir = os.path.join(os.path.dirname(__file__), "..", "config", "Lichtberechnung")
+        proj_name = getattr(doc, "Title", "Projekt") if doc else "Projekt"
+
+    if not os.path.exists(storage_dir):
+        try:
+            os.makedirs(storage_dir)
+        except Exception:
+            pass
+
+    safe_name = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', proj_name)
+    json_path = os.path.join(storage_dir, u"{}_Lichtberechnung.json".format(safe_name))
+    return storage_dir, json_path, proj_name
+
+
+def load_project_cache(cache_file_path, storage_dir=None, legacy_file=None):
+    """
+    Loads cached room calculation results, user settings, and type-to-LDT mappings.
+    Checks:
+    1. Primary cache file path (<Project>_Lichtberechnung.json)
+    2. Standardized alias 'Lichtberechnung_Projektdaten.json' in storage_dir
+    3. Legacy cache file in extension config
+
+    Returns:
+        (type_ldt_mapping, type_flux_mapping, rooms_cache, loaded, need_migration_save, disabled_luminaire_types, type_datasheet_mapping, cover_3d_view)
+    """
+    loaded = False
+    need_migration_save = False
+    type_ldt_mapping = {}
+    type_flux_mapping = {}
+    type_datasheet_mapping = {}
+    cover_3d_view = {}
+    disabled_luminaire_types = []
+    calculation_cache = {}
+
+    # 1. Try project storage file
+    if cache_file_path and os.path.exists(cache_file_path):
+        try:
+            with codecs.open(cache_file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                type_ldt_mapping = data.get("type_ldt_mapping", {})
+                type_flux_mapping = data.get("type_flux_mapping", {})
+                type_datasheet_mapping = data.get("type_datasheet_mapping", {})
+                cover_3d_view = data.get("cover_3d_view", {})
+                disabled_luminaire_types = data.get("disabled_luminaire_types", [])
+                calculation_cache = data.get("rooms", {})
+                loaded = True
+        except Exception:
+            pass
+
+    # 2. Check for standardized alias 'Lichtberechnung_Projektdaten.json'
+    if not loaded and storage_dir and os.path.isdir(storage_dir):
+        alias_file = os.path.join(storage_dir, "Lichtberechnung_Projektdaten.json")
+        if os.path.exists(alias_file):
+            try:
+                with codecs.open(alias_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    type_ldt_mapping = data.get("type_ldt_mapping", {})
+                    type_flux_mapping = data.get("type_flux_mapping", {})
+                    type_datasheet_mapping = data.get("type_datasheet_mapping", {})
+                    cover_3d_view = data.get("cover_3d_view", {})
+                    disabled_luminaire_types = data.get("disabled_luminaire_types", [])
+                    calculation_cache = data.get("rooms", {})
+                    loaded = True
+            except Exception:
+                pass
+
+    # 3. Migration fallback: read legacy cache
+    if not loaded and legacy_file and os.path.exists(legacy_file):
+        try:
+            with codecs.open(legacy_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                type_ldt_mapping = data.get("type_ldt_mapping", {})
+                type_flux_mapping = data.get("type_flux_mapping", {})
+                type_datasheet_mapping = data.get("type_datasheet_mapping", {})
+                cover_3d_view = data.get("cover_3d_view", {})
+                disabled_luminaire_types = data.get("disabled_luminaire_types", [])
+                calculation_cache = data.get("rooms", {})
+                loaded = True
+                need_migration_save = True
+        except Exception:
+            pass
+
+    # Clean stale placeholder entries (failed old calculation with 0.0 lux and no points)
+    if calculation_cache and isinstance(calculation_cache, dict):
+        for rid in list(calculation_cache.keys()):
+            rentry = calculation_cache[rid]
+            if isinstance(rentry, dict):
+                r_em = rentry.get("em")
+                r_res = rentry.get("result")
+                r_pts = rentry.get("points") or (r_res.get("points") if isinstance(r_res, dict) else None)
+                if "timestamp" in rentry and r_em is not None and r_em <= 0.0 and not r_pts and not rentry.get("custom_settings") and not r_res:
+                    calculation_cache.pop(rid, None)
+
+    return type_ldt_mapping, type_flux_mapping, calculation_cache, loaded, need_migration_save, disabled_luminaire_types, type_datasheet_mapping, cover_3d_view
+
+
+def compute_room_fingerprint(room_geometry, luminaires, settings=None):
+    """
+    Computes a deterministic hash fingerprint representing the geometric and luminaire
+    state of a room at calculation time (Item 5).
+    If the room boundary, luminaire positions, count, types, or flux change,
+    this fingerprint changes.
+    """
+    components = []
+
+    if room_geometry:
+        components.append(str(round(getattr(room_geometry, "area", 0.0), 2)))
+        components.append(str(round(getattr(room_geometry, "height", 0.0), 2)))
+        components.append(str(round(getattr(room_geometry, "level_elevation", 0.0), 2)))
+        poly = getattr(room_geometry, "outer_boundary", []) or []
+        components.append(str(len(poly)))
+        for pt in poly[:8]:
+            components.append("{:.2f},{:.2f}".format(pt[0], pt[1]))
+
+    if luminaires:
+        sorted_lums = sorted(luminaires, key=lambda l: str(getattr(l, "id", "")))
+        for lum in sorted_lums:
+            if getattr(lum, "is_disabled", False):
+                continue
+            components.append(str(getattr(lum, "id", "")))
+            components.append("{:.2f},{:.2f},{:.2f}".format(lum.x, lum.y, lum.z))
+            components.append(str(getattr(lum, "family_name", "")))
+            components.append(str(getattr(lum, "type_name", "")))
+            components.append(str(getattr(lum, "luminous_flux", 0.0)))
+            components.append(str(getattr(lum, "photometric_file", "")))
+
+    if settings:
+        components.append(str(getattr(settings, "target_illuminance", 500.0)))
+        components.append(str(getattr(settings, "calc_height", 0.75)))
+        components.append(str(getattr(settings, "grid_spacing", 0.50)))
+        components.append(str(getattr(settings, "maintenance_factor", 0.80)))
+
+    raw_str = "|".join(components)
+    try:
+        return hashlib.md5(raw_str.encode("utf-8")).hexdigest()[:12]
+    except Exception:
+        return str(abs(hash(raw_str)))[:12]
+
+
+def serialize_room_vm(vm):
+    """
+    Converts a RoomViewModel into a clean JSON-serializable dictionary.
+    Guarantees no circular references exist.
+    Stores calculation points in high-efficiency compact format.
+    """
+    s_id = str(vm.Id)
+    room_entry = {
+        "id": s_id,
+        "name": vm.Name,
+        "number": vm.Number,
+        "area": vm.room_area,
+        "target_lux": vm.target_lux,
+        "target_source": vm.target_source,
+        "is_deactivated": bool(getattr(vm, "is_deactivated", False))
+    }
+
+    # Norm category indices & names
+    if getattr(vm, "saved_category_idx", None) is not None:
+        room_entry["saved_category_idx"] = vm.saved_category_idx
+    if getattr(vm, "saved_subcategory_idx", None) is not None:
+        room_entry["saved_subcategory_idx"] = vm.saved_subcategory_idx
+    if getattr(vm, "saved_category_name", None):
+        room_entry["saved_category_name"] = vm.saved_category_name
+    if getattr(vm, "saved_subcategory_name", None):
+        room_entry["saved_subcategory_name"] = vm.saved_subcategory_name
+
+    # Custom calculation settings
+    if getattr(vm, "custom_settings", None):
+        room_entry["custom_settings"] = vm.custom_settings.to_dict()
+    elif vm.result and getattr(vm.result, "settings", None):
+        room_entry["custom_settings"] = vm.result.settings.to_dict()
+
+    # Full calculation result
+    if vm.result:
+        raw_pts = getattr(vm.result, "_raw_points", None)
+        if raw_pts is not None and getattr(vm.result, "_points", None) is None:
+            # We already have raw points, serialize as compact array if not already
+            points_data = []
+            for p in raw_pts:
+                if isinstance(p, (list, tuple)):
+                    pz = round(p[3] if len(p) > 3 else 0.75, 3)
+                    points_data.append([round(p[0], 3), round(p[1], 3), round(p[2], 1), pz])
+                elif isinstance(p, dict):
+                    points_data.append([
+                        round(p.get("x", 0.0), 3),
+                        round(p.get("y", 0.0), 3),
+                        round(p.get("lux", 0.0), 1),
+                        round(p.get("z", 0.75), 3)
+                    ])
+        else:
+            points_data = [
+                [round(p.x, 3), round(p.y, 3), round(p.illuminance, 1), round(p.z, 3)]
+                for p in vm.result.points if getattr(p, "is_inside", True)
+            ]
+
+        r_geom = getattr(vm.result, "room_geometry", None)
+        floor_elev = round(getattr(r_geom, "level_elevation", 0.0), 3) if r_geom else 0.0
+        r_h = round(getattr(r_geom, "height", 2.80), 3) if r_geom else 2.80
+
+        res_dict = {
+            "level_elevation": floor_elev,
+            "room_height": r_h,
+            "em": round(vm.result.em, 2),
+            "em_direct": round(getattr(vm.result, "em_direct", vm.result.em), 2),
+            "em_indirect": round(getattr(vm.result, "em_indirect", 0.0), 2),
+            "emin": round(vm.result.emin, 2),
+            "emax": round(vm.result.emax, 2),
+            "u0": round(vm.result.u0, 3),
+            "points_count": vm.result.points_count,
+            "points_below_target": vm.result.points_below_target,
+            "percent_below_target": round(vm.result.percent_below_target, 1),
+            "target_met": vm.result.target_met,
+            "timestamp": vm.result.timestamp,
+            "view_rotation_deg": getattr(vm.result, "view_rotation_deg", 0),
+            "view_flip_h": getattr(vm.result, "view_flip_h", False),
+            "view_flip_v": getattr(vm.result, "view_flip_v", False),
+            "points": points_data,
+            "luminaires": [
+                {
+                    "id": lum.id,
+                    "family": lum.family_name,
+                    "type": lum.type_name,
+                    "x": round(lum.x, 3),
+                    "y": round(lum.y, 3),
+                    "z": round(lum.z, 3),
+                    "rotation": round(lum.rotation, 1),
+                    "flux": lum.luminous_flux,
+                    "file": lum.photometric_file
+                }
+                for lum in getattr(vm.result, "luminaires", [])
+            ]
+        }
+        fp = getattr(vm.result, "model_fingerprint", None)
+        if not fp:
+            fp = compute_room_fingerprint(
+                getattr(vm.result, "room_geometry", None) or getattr(vm, "geometry", None),
+                getattr(vm.result, "luminaires", None) or getattr(vm, "luminaires", None),
+                getattr(vm.result, "settings", None) or getattr(vm, "custom_settings", None)
+            )
+        res_dict["model_fingerprint"] = fp
+        room_entry["model_fingerprint"] = fp
+        room_entry["result"] = res_dict
+        room_entry["em"] = res_dict["em"]
+        room_entry["emin"] = res_dict["emin"]
+        room_entry["emax"] = res_dict["emax"]
+        room_entry["u0"] = res_dict["u0"]
+        room_entry["target_met"] = res_dict["target_met"]
+        room_entry["timestamp"] = res_dict["timestamp"]
+        room_entry["luminaires"] = res_dict["luminaires"]
+        room_entry["level_elevation"] = res_dict["level_elevation"]
+        room_entry["room_height"] = res_dict["room_height"]
+    elif vm.cached_summary and isinstance(vm.cached_summary, dict):
+        c_em = vm.cached_summary.get("em", 0.0)
+        c_pts = vm.cached_summary.get("points") or (vm.cached_summary.get("result", {}).get("points") if isinstance(vm.cached_summary.get("result"), dict) else None)
+        if c_em > 0.0 or c_pts:
+            for k in ["em", "em_direct", "em_indirect", "emin", "emax", "u0", "target_met", "timestamp",
+                      "points_count", "points_below_target", "percent_below_target", "view_rotation_deg",
+                      "view_flip_h", "view_flip_v", "model_fingerprint"]:
+                if k in vm.cached_summary:
+                    room_entry[k] = vm.cached_summary[k]
+            if "result" in vm.cached_summary and isinstance(vm.cached_summary["result"], dict) and "result" not in room_entry:
+                room_entry["result"] = vm.cached_summary["result"]
+
+    return s_id, room_entry
+
+
+def save_project_cache(cache_file_path, project_name, doc_path, type_ldt_mapping, type_flux_mapping,
+                       room_models, existing_cache=None, disabled_luminaire_types=None,
+                       type_datasheet_mapping=None, cover_3d_view=None, valid_room_ids=None):
+    """
+    Persists room calculation results, custom settings, type-to-LDT mappings, datasheets, and cover 3D view.
+    Writes locally to %TEMP% first, then uses fast binary transfer to target path to eliminate network share latency.
+    Returns the new rooms cache dictionary.
+    """
+    if not cache_file_path:
+        return {}
+
+    storage_dir = os.path.dirname(cache_file_path)
+    if not os.path.exists(storage_dir):
+        try:
+            os.makedirs(storage_dir)
+        except Exception:
+            pass
+
+    if System and hasattr(System, "DateTime"):
+        now_str = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
+    else:
+        import datetime
+        now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    cache_data = {
+        "format_version": "2.0",
+        "project_name": project_name or "Revit Modell",
+        "model_file": doc_path or "",
+        "last_saved": now_str,
+        "type_ldt_mapping": dict(type_ldt_mapping or {}),
+        "type_flux_mapping": dict(type_flux_mapping or {}),
+        "type_datasheet_mapping": dict(type_datasheet_mapping or {}),
+        "cover_3d_view": dict(cover_3d_view or {}),
+        "disabled_luminaire_types": list(disabled_luminaire_types or []),
+        "rooms": {}
+    }
+
+    # Preserve any already cached rooms from disk (clean copy, remove any circular refs)
+    if isinstance(existing_cache, dict):
+        for r_id, r_data in existing_cache.items():
+            if isinstance(r_data, dict):
+                clean_entry = dict(r_data)
+                clean_entry.pop("cached_summary", None)
+                cache_data["rooms"][str(r_id)] = clean_entry
+
+    # Update with room models
+    for vm in room_models:
+        s_id, room_entry = serialize_room_vm(vm)
+        prev = cache_data["rooms"].get(s_id, {})
+        prev.pop("cached_summary", None)
+        prev.update(room_entry)
+        cache_data["rooms"][s_id] = prev
+
+
+    # Item 18: Purge orphaned rooms that no longer exist in the model
+    if valid_room_ids is not None:
+        valid_set = set(str(rid) for rid in valid_room_ids)
+        for r_id in list(cache_data["rooms"].keys()):
+            if r_id not in valid_set:
+                cache_data["rooms"].pop(r_id, None)
+                log_info(u"Verwaisten Raum ID {} aus Cache bereinigt.".format(r_id))
+
+    # Write locally to fast temporary storage first to bypass network share latency
+    import tempfile
+    import shutil
+
+    temp_fd, local_temp = tempfile.mkstemp(prefix="lichtcalc_", suffix=".json")
+    os.close(temp_fd)
+
+    with codecs.open(local_temp, "w", encoding="utf-8") as f:
+        json.dump(cache_data, f, ensure_ascii=False, separators=(',', ':'))
+
+    temp_save = cache_file_path + ".tmp"
+    try:
+        shutil.copyfile(local_temp, temp_save)
+    except Exception:
+        with codecs.open(temp_save, "w", encoding="utf-8") as f:
+            json.dump(cache_data, f, ensure_ascii=False, separators=(',', ':'))
+    finally:
+        if os.path.exists(local_temp):
+            try:
+                os.remove(local_temp)
+            except Exception:
+                pass
+
+    # Item 17: Backup-Rotation before overwriting
+    if os.path.exists(cache_file_path):
+        try:
+            bak_path = cache_file_path + ".bak"
+            shutil.copyfile(cache_file_path, bak_path)
+        except Exception:
+            pass
+        try:
+            os.remove(cache_file_path)
+        except Exception:
+            pass
+    try:
+        os.rename(temp_save, cache_file_path)
+    except Exception:
+        try:
+            shutil.move(temp_save, cache_file_path)
+        except Exception:
+            pass
+
+    return cache_data["rooms"]

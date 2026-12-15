@@ -1,0 +1,603 @@
+{
+  "created_at": "2026-10-07 14:20:00",
+  "version": "Phase 2j",
+  "room_a_flush": {
+    "em": 198.15,
+    "em_direct": 164.98,
+    "em_indirect": 33.17,
+    "emin": 155.89,
+    "emax": 225.47,
+    "u0": 0.787,
+    "points_count": 54,
+    "ceiling_em": 38.96,
+    "ceiling_u0": 0.959,
+    "walls_em": 97.4,
+    "surrounding_room_em": 179.61,
+    "surrounding_room_u0": 0.637,
+    "surrounding_room_points": 54,
+    "ev_mean": 81.81,
+    "unassigned_upward_flux": 526.18,
+    "point_field_hash_sha256": "9d9d9d5ea4fb55d3008398dd194dd0eb25b0245bcc7a15a198db23c9d36cdd85",
+    "runtime_sec_radiosity": 0.543,
+    "grid_metadata": {
+      "calc_height_m": 0.75,
+      "grid_spacing_m": 0.5,
+      "wall_zone_offset_m": 0.5,
+      "n_rounding": "nearest",
+      "workplane_points": 54,
+      "ceiling_points": 54,
+      "wall_points": 396,
+      "surrounding_room_points": null
+    },
+    "ev_directions": {
+      "ev_mean": 81.81,
+      "ev_min": 35.8,
+      "ev_max": 157.43,
+      "directions": {
+        "0_deg": {
+          "name": "0° (+X)",
+          "em": 79.75,
+          "emin": 35.8,
+          "emax": 157.43,
+          "u0": 0.449
+        },
+        "180_deg": {
+          "name": "180° (-X)",
+          "em": 79.75,
+          "emin": 35.8,
+          "emax": 157.43,
+          "u0": 0.449
+        },
+        "270_deg": {
+          "name": "270° (-Y)",
+          "em": 83.87,
+          "emin": 42.95,
+          "emax": 128.98,
+          "u0": 0.512
+        },
+        "90_deg": {
+          "name": "90° (+Y)",
+          "em": 83.87,
+          "emin": 42.95,
+          "emax": 128.98,
+          "u0": 0.512
+        }
+      }
+    },
+    "legacy_split_flux": {
+      "runtime_sec": 0.016,
+      "point_field_hash_sha256": "248938e6dedb67c6f1890f0ac9386030cde6d0ff913bf020ed83b069d290e450",
+      "em": 204.22,
+      "em_direct": 164.98,
+      "em_indirect": 39.25,
+      "emin": 162.15,
+      "emax": 231.96,
+      "u0": 0.794
+    },
+    "normative_checks": [
+      {
+        "area_key": "task",
+        "name": "Aufgaben-/Tätigkeitsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.3 (Tab. 34.2)",
+        "em": 198.15,
+        "target_em": 500.0,
+        "u0": 0.787,
+        "target_u0": 0.6,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "surrounding",
+        "name": "Unmittelbarer Umgebungsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.4, Tabelle 3",
+        "em": 139.78,
+        "target_em": 300.0,
+        "u0": 0.728,
+        "target_u0": 0.4,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "background",
+        "name": "Hintergrundbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.5",
+        "em": 0.0,
+        "target_em": 100.0,
+        "u0": 0.0,
+        "target_u0": 0.1,
+        "is_compliant": true,
+        "omitted": true
+      },
+      {
+        "area_key": "ceiling",
+        "name": "Decke",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 38.96,
+        "target_em": 100.0,
+        "u0": 0.959,
+        "target_u0": 0.1,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "walls",
+        "name": "Wände",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 97.4,
+        "target_em": 150.0,
+        "u0": 0.509,
+        "target_u0": 0.1,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "cylindrical",
+        "name": "Zylindrische Beleuchtungsstärke (Em,z)",
+        "norm_ref": "EN 12464-1:2021 5.6.2 (Tab. 34.2)",
+        "em": 81.81,
+        "target_em": 150.0,
+        "u0": 0.438,
+        "target_u0": 0.0,
+        "is_compliant": false,
+        "omitted": false
+      }
+    ]
+  },
+  "room_a_suspended": {
+    "em": 215.69,
+    "em_direct": 171.08,
+    "em_indirect": 44.61,
+    "emin": 157.61,
+    "emax": 253.3,
+    "u0": 0.731,
+    "points_count": 54,
+    "ceiling_em": 68.4,
+    "ceiling_u0": 0.61,
+    "walls_em": 103.92,
+    "unassigned_upward_flux": 0.0,
+    "point_field_hash_sha256": "db9b84ebd1127794d8358fe00ee418416bc2485e4aa7d45952f3ee680dc0769b",
+    "runtime_sec_radiosity": 0.551,
+    "grid_metadata": {
+      "calc_height_m": 0.75,
+      "grid_spacing_m": 0.5,
+      "wall_zone_offset_m": 0.5,
+      "n_rounding": "nearest",
+      "workplane_points": 54,
+      "ceiling_points": 54,
+      "wall_points": 396,
+      "surrounding_room_points": null
+    },
+    "ev_directions": {
+      "ev_mean": 90.26,
+      "ev_min": 38.61,
+      "ev_max": 176.53,
+      "directions": {
+        "0_deg": {
+          "name": "0° (+X)",
+          "em": 88.34,
+          "emin": 38.61,
+          "emax": 176.53,
+          "u0": 0.437
+        },
+        "180_deg": {
+          "name": "180° (-X)",
+          "em": 88.34,
+          "emin": 38.61,
+          "emax": 176.53,
+          "u0": 0.437
+        },
+        "270_deg": {
+          "name": "270° (-Y)",
+          "em": 92.17,
+          "emin": 45.52,
+          "emax": 147.94,
+          "u0": 0.494
+        },
+        "90_deg": {
+          "name": "90° (+Y)",
+          "em": 92.17,
+          "emin": 45.52,
+          "emax": 147.94,
+          "u0": 0.494
+        }
+      }
+    },
+    "legacy_split_flux": {
+      "runtime_sec": 0.015,
+      "point_field_hash_sha256": "8e5a8735016427375dc43725e8048d7da22cf8f055c7fe302377c7c9cc094821",
+      "em": 210.33,
+      "em_direct": 171.08,
+      "em_indirect": 39.25,
+      "emin": 153.93,
+      "emax": 247.22,
+      "u0": 0.732
+    },
+    "normative_checks": [
+      {
+        "area_key": "task",
+        "name": "Aufgaben-/Tätigkeitsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.3 (Tab. 34.2)",
+        "em": 215.69,
+        "target_em": 500.0,
+        "u0": 0.731,
+        "target_u0": 0.6,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "surrounding",
+        "name": "Unmittelbarer Umgebungsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.4, Tabelle 3",
+        "em": 149.23,
+        "target_em": 300.0,
+        "u0": 0.712,
+        "target_u0": 0.4,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "background",
+        "name": "Hintergrundbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.5",
+        "em": 0.0,
+        "target_em": 100.0,
+        "u0": 0.0,
+        "target_u0": 0.1,
+        "is_compliant": true,
+        "omitted": true
+      },
+      {
+        "area_key": "ceiling",
+        "name": "Decke",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 68.4,
+        "target_em": 100.0,
+        "u0": 0.61,
+        "target_u0": 0.1,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "walls",
+        "name": "Wände",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 103.92,
+        "target_em": 150.0,
+        "u0": 0.538,
+        "target_u0": 0.1,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "cylindrical",
+        "name": "Zylindrische Beleuchtungsstärke (Em,z)",
+        "norm_ref": "EN 12464-1:2021 5.6.2 (Tab. 34.2)",
+        "em": 90.26,
+        "target_em": 150.0,
+        "u0": 0.428,
+        "target_u0": 0.0,
+        "is_compliant": false,
+        "omitted": false
+      }
+    ]
+  },
+  "room_b_en": {
+    "em": 337.13,
+    "em_direct": 281.28,
+    "em_indirect": 55.85,
+    "emin": 213.5,
+    "emax": 470.43,
+    "u0": 0.633,
+    "points_count": 38,
+    "ceiling_em": 63.75,
+    "walls_em": 160.58,
+    "em_z": 140.35,
+    "point_field_hash_sha256": "9119f77b18ac2c9533a84685af119ea2d124d9f8ed1bce27578c91fb4dee4e6f",
+    "runtime_sec_radiosity": 1.103,
+    "grid_metadata": {
+      "calc_height_m": 0.75,
+      "grid_spacing_m": 0.5,
+      "wall_zone_offset_m": 0.5,
+      "n_rounding": "nearest",
+      "workplane_points": 38,
+      "ceiling_points": 38,
+      "wall_points": 396,
+      "surrounding_room_points": null
+    },
+    "ev_directions": {
+      "ev_mean": 140.35,
+      "ev_min": 58.15,
+      "ev_max": 242.37,
+      "directions": {
+        "0_deg": {
+          "name": "0° (+X)",
+          "em": 145.82,
+          "emin": 58.64,
+          "emax": 242.37,
+          "u0": 0.402
+        },
+        "180_deg": {
+          "name": "180° (-X)",
+          "em": 138.34,
+          "emin": 63.85,
+          "emax": 220.76,
+          "u0": 0.462
+        },
+        "270_deg": {
+          "name": "270° (-Y)",
+          "em": 134.37,
+          "emin": 58.15,
+          "emax": 220.43,
+          "u0": 0.433
+        },
+        "90_deg": {
+          "name": "90° (+Y)",
+          "em": 142.85,
+          "emin": 62.14,
+          "emax": 241.34,
+          "u0": 0.435
+        }
+      }
+    },
+    "legacy_split_flux": {
+      "runtime_sec": 0.019,
+      "point_field_hash_sha256": "0a3cbf00f3590cd18a14b7fddc648532de762d44b32cabd455592087f92aa9db",
+      "em": 334.9,
+      "em_direct": 281.28,
+      "em_indirect": 53.62,
+      "emin": 213.34,
+      "emax": 472.26,
+      "u0": 0.637
+    },
+    "normative_checks": [
+      {
+        "area_key": "task",
+        "name": "Aufgaben-/Tätigkeitsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.3 (Tab. 34.2)",
+        "em": 337.13,
+        "target_em": 500.0,
+        "u0": 0.633,
+        "target_u0": 0.6,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "surrounding",
+        "name": "Unmittelbarer Umgebungsbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.4, Tabelle 3",
+        "em": 215.21,
+        "target_em": 300.0,
+        "u0": 0.64,
+        "target_u0": 0.4,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "background",
+        "name": "Hintergrundbereich",
+        "norm_ref": "EN 12464-1:2021 5.3.5",
+        "em": 0.0,
+        "target_em": 100.0,
+        "u0": 0.0,
+        "target_u0": 0.1,
+        "is_compliant": true,
+        "omitted": true
+      },
+      {
+        "area_key": "ceiling",
+        "name": "Decke",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 63.75,
+        "target_em": 100.0,
+        "u0": 0.838,
+        "target_u0": 0.1,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "walls",
+        "name": "Wände",
+        "norm_ref": "EN 12464-1:2021 5.3.6 (Tab. 34.2)",
+        "em": 160.58,
+        "target_em": 150.0,
+        "u0": 0.584,
+        "target_u0": 0.1,
+        "is_compliant": true,
+        "omitted": false
+      },
+      {
+        "area_key": "cylindrical",
+        "name": "Zylindrische Beleuchtungsstärke (Em,z)",
+        "norm_ref": "EN 12464-1:2021 5.6.2 (Tab. 34.2)",
+        "em": 140.35,
+        "target_em": 150.0,
+        "u0": 0.414,
+        "target_u0": 0.0,
+        "is_compliant": false,
+        "omitted": false
+      }
+    ]
+  },
+  "room_b_asr": {
+    "em": 337.13,
+    "u0": 0.633,
+    "surrounding_room_em": 280.57,
+    "surrounding_room_emin": 98.92,
+    "surrounding_room_u0": 0.353,
+    "surrounding_room_points": 54,
+    "ev_mean": 140.35,
+    "point_field_hash_sha256": "9119f77b18ac2c9533a84685af119ea2d124d9f8ed1bce27578c91fb4dee4e6f",
+    "runtime_sec_radiosity": 1.177,
+    "grid_metadata": {
+      "calc_height_m": 0.75,
+      "grid_spacing_m": 0.5,
+      "wall_zone_offset_m": 0.5,
+      "n_rounding": "nearest",
+      "workplane_points": 38,
+      "ceiling_points": 38,
+      "wall_points": 396,
+      "surrounding_room_points": 54
+    },
+    "ev_directions": {
+      "ev_mean": 140.35,
+      "ev_min": 58.15,
+      "ev_max": 242.37,
+      "directions": {
+        "0_deg": {
+          "name": "0° (+X)",
+          "em": 145.82,
+          "emin": 58.64,
+          "emax": 242.37,
+          "u0": 0.402
+        },
+        "180_deg": {
+          "name": "180° (-X)",
+          "em": 138.34,
+          "emin": 63.85,
+          "emax": 220.76,
+          "u0": 0.462
+        },
+        "270_deg": {
+          "name": "270° (-Y)",
+          "em": 134.37,
+          "emin": 58.15,
+          "emax": 220.43,
+          "u0": 0.433
+        },
+        "90_deg": {
+          "name": "90° (+Y)",
+          "em": 142.85,
+          "emin": 62.14,
+          "emax": 241.34,
+          "u0": 0.435
+        }
+      }
+    },
+    "legacy_split_flux": {
+      "runtime_sec": 0.021,
+      "point_field_hash_sha256": "0a3cbf00f3590cd18a14b7fddc648532de762d44b32cabd455592087f92aa9db",
+      "em": 334.9,
+      "em_direct": 281.28,
+      "em_indirect": 53.62,
+      "emin": 213.34,
+      "emax": 472.26,
+      "u0": 0.637
+    },
+    "normative_checks": [
+      {
+        "area_key": "task",
+        "name": "Bereich des Arbeitsplatzes",
+        "norm_ref": "ASR A3.4 6.2 Abs. 3 & Anhang 3 (4.2)",
+        "em": 337.13,
+        "target_em": 500.0,
+        "u0": 0.633,
+        "target_u0": 0.6,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "surrounding_room",
+        "name": "Raumbezogene Beleuchtung (gesamter Raum)",
+        "norm_ref": "ASR A3.4 6.2 Abs. 4",
+        "em": 280.57,
+        "target_em": 300.0,
+        "u0": 0.353,
+        "target_u0": 0.5,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "surrounding",
+        "name": "Umgebungsbereich (Randband Vorschlag)",
+        "norm_ref": "ASR A3.4 6.2 Abs. 5",
+        "em": 215.21,
+        "target_em": 300.0,
+        "u0": 0.64,
+        "target_u0": 0.5,
+        "is_compliant": false,
+        "omitted": false
+      },
+      {
+        "area_key": "background",
+        "name": "Hintergrundbereich",
+        "norm_ref": "ASR A3.4",
+        "em": 0.0,
+        "target_em": 0.0,
+        "u0": 0.0,
+        "target_u0": 0.0,
+        "is_compliant": true,
+        "omitted": true
+      },
+      {
+        "area_key": "ceiling",
+        "name": "Decke",
+        "norm_ref": "ASR A3.4 (rein informativ)",
+        "em": 63.75,
+        "target_em": 0.0,
+        "u0": 0.838,
+        "target_u0": 0.0,
+        "is_compliant": true,
+        "omitted": false
+      },
+      {
+        "area_key": "walls",
+        "name": "Wände",
+        "norm_ref": "ASR A3.4 (rein informativ)",
+        "em": 160.58,
+        "target_em": 0.0,
+        "u0": 0.584,
+        "target_u0": 0.0,
+        "is_compliant": true,
+        "omitted": false
+      },
+      {
+        "area_key": "main_task_check",
+        "name": "Hauptsehaufgabe nach 6.2 Abs. 2",
+        "status": "nicht prüfbar (Hauptsehaufgabe nicht separat definiert)"
+      }
+    ]
+  },
+  "schema_version": "2.0_extended",
+  "tolerances": {
+    "em": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "em_direct": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "em_indirect": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "emin": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "emax": {
+      "unit": "lx",
+      "delta": 0.2
+    },
+    "u0": {
+      "unit": "-",
+      "delta": 0.003
+    },
+    "ev_mean": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "ev_direction": {
+      "unit": "lx",
+      "delta": 0.1
+    },
+    "unassigned_upward_flux": {
+      "unit": "lm",
+      "delta": 0.5
+    },
+    "point_field_hash": {
+      "type": "sha256",
+      "exact_match": true
+    }
+  }
+}

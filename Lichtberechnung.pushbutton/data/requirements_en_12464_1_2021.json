@@ -1,0 +1,85 @@
+{
+  "version": "EN 12464-1:2021",
+  "table": "34",
+  "table_name": "Bürobereiche",
+  "rows": {
+    "34.1": {
+      "ref": "34.1",
+      "name": "Ablage, Kopieren usw.",
+      "target_em": 300.0,
+      "target_u0": 0.4,
+      "target_em_wall": 100.0,
+      "target_em_ceiling": 50.0,
+      "target_em_cylindrical": 100.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 19.0,
+      "ra": 80.0
+    },
+    "34.2": {
+      "ref": "34.2",
+      "name": "Schreiben, Tippen, Lesen, Datenverarbeitung",
+      "target_em": 500.0,
+      "target_u0": 0.6,
+      "target_em_wall": 150.0,
+      "target_em_ceiling": 100.0,
+      "target_em_cylindrical": 150.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 19.0,
+      "ra": 80.0
+    },
+    "34.3": {
+      "ref": "34.3",
+      "name": "Technisches Zeichnen",
+      "target_em": 750.0,
+      "target_u0": 0.7,
+      "target_em_wall": 150.0,
+      "target_em_ceiling": 100.0,
+      "target_em_cylindrical": 150.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 16.0,
+      "ra": 80.0
+    },
+    "34.4": {
+      "ref": "34.4",
+      "name": "Konferenz- und Besprechungsräume",
+      "target_em": 500.0,
+      "target_u0": 0.6,
+      "target_em_wall": 150.0,
+      "target_em_ceiling": 100.0,
+      "target_em_cylindrical": 150.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 19.0,
+      "ra": 80.0
+    },
+    "34.5": {
+      "ref": "34.5",
+      "name": "Empfangstheke",
+      "target_em": 300.0,
+      "target_u0": 0.5,
+      "target_em_wall": 100.0,
+      "target_em_ceiling": 50.0,
+      "target_em_cylindrical": 100.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 22.0,
+      "ra": 80.0
+    },
+    "34.6": {
+      "ref": "34.6",
+      "name": "Archive",
+      "target_em": 200.0,
+      "target_u0": 0.4,
+      "target_em_wall": 75.0,
+      "target_em_ceiling": 50.0,
+      "target_em_cylindrical": 50.0,
+      "target_u0_wall": 0.1,
+      "target_u0_ceiling": 0.1,
+      "rug_l": 25.0,
+      "ra": 80.0
+    }
+  }
+}

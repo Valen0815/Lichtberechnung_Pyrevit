@@ -1,0 +1,277 @@
+{
+  "version": "ASR A3.4:2023",
+  "edition": "Mai 2023",
+  "source": "ASR A3.4 Beleuchtung und Sichtverbindung, Anhang 3",
+  "rows": {
+    "1.1": {
+      "ref": "1.1",
+      "category": "1 Verkehrswege",
+      "name": "Verkehrsflächen und Flure ohne Fahrzeugverkehr",
+      "target_em": 50.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "In Hotels ist während der Nacht ein geringeres Niveau nach einer Gefährdungsbeurteilung zulässig.",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.1a": {
+      "ref": "1.1a",
+      "category": "1 Verkehrswege",
+      "name": "Verkehrsflächen und Flure ohne Fahrzeugverkehr im Bereich von Absätzen und Stufen",
+      "target_em": 100.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.2": {
+      "ref": "1.2",
+      "category": "1 Verkehrswege",
+      "name": "Verkehrsflächen und Flure mit Fahrzeugverkehr",
+      "target_em": 150.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.3": {
+      "ref": "1.3",
+      "category": "1 Verkehrswege",
+      "name": "Treppen, Fahrtreppen, Fahrsteige, Aufzüge",
+      "target_em": 100.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.4": {
+      "ref": "1.4",
+      "category": "1 Verkehrswege",
+      "name": "Laderampen, Ladebereiche",
+      "target_em": 150.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.5": {
+      "ref": "1.5",
+      "category": "1 Verkehrswege",
+      "name": "Begehbare Unterflurtunnel, Zwischenböden und für Wartungszwecke",
+      "target_em": 50.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "z.B. Stetigförderer",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "1.6": {
+      "ref": "1.6",
+      "category": "1 Verkehrswege",
+      "name": "Halleneinfahrten: Tagesbetrieb / Nachtbetrieb",
+      "target_em": 400.0,
+      "min_ra": 40.0,
+      "target_ev": null,
+      "remarks": "Tagesbetrieb 400 lx, Nachtbetrieb 50 lx",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "2.1": {
+      "ref": "2.1",
+      "category": "2 Lager",
+      "name": "Versand- und Verpackungsbereiche",
+      "target_em": 300.0,
+      "min_ra": 60.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "2.2": {
+      "ref": "2.2",
+      "category": "2 Lager",
+      "name": "Lagerräume für gleichartiges oder großteiliges Lagergut",
+      "target_em": 50.0,
+      "min_ra": 60.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "2.3": {
+      "ref": "2.3",
+      "category": "2 Lager",
+      "name": "Lagerräume mit Suchaufgabe bei nicht gleichartigem Lagergut",
+      "target_em": 100.0,
+      "min_ra": 60.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "2.4": {
+      "ref": "2.4",
+      "category": "2 Lager",
+      "name": "Lagerräume mit Leseaufgaben",
+      "target_em": 200.0,
+      "min_ra": 60.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.1": {
+      "ref": "3.1",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Kantinen, Teeküchen, SB-Restaurants",
+      "target_em": 200.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.2": {
+      "ref": "3.2",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Pausenräume, Warteräume, Aufenthaltsräume",
+      "target_em": 200.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.3": {
+      "ref": "3.3",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Räume für körperliche Ausgleichsübungen (Sport-, Fitnessräume, Sporthallen)",
+      "target_em": 300.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.4": {
+      "ref": "3.4",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Waschräume, Bäder, Toiletten, Umkleideräume",
+      "target_em": 200.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.5": {
+      "ref": "3.5",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Erste-Hilfe-Räume",
+      "target_em": 500.0,
+      "min_ra": 90.0,
+      "target_ev": 175.0,
+      "remarks": "Ēv ≥ 175 lx",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.6": {
+      "ref": "3.6",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Räume für haustechnische Anlagen, Schaltgeräteräume",
+      "target_em": 200.0,
+      "min_ra": 60.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.7": {
+      "ref": "3.7",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Steuerwarten, Kontrollräume, Schaltwarten",
+      "target_em": 500.0,
+      "min_ra": 80.0,
+      "target_ev": 175.0,
+      "remarks": "Bei Sehaufgaben außerhalb der Warte muss die Beleuchtungsstärke in der Warte ggf. anpassbar sein; Ēv ≥ 175 lx",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.8": {
+      "ref": "3.8",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Farbprüfung, Kontrolle",
+      "target_em": 1000.0,
+      "min_ra": 90.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.9": {
+      "ref": "3.9",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Laboratorien, Messplätze",
+      "target_em": 500.0,
+      "min_ra": 80.0,
+      "target_ev": 175.0,
+      "remarks": "Ēv ≥ 175 lx",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.10": {
+      "ref": "3.10",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Küchen",
+      "target_em": 500.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.11": {
+      "ref": "3.11",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Eingangshallen",
+      "target_em": 200.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "3.12": {
+      "ref": "3.12",
+      "category": "3 Allgemeine Bereiche, Tätigkeiten und Aufgaben",
+      "name": "Empfangstheke, Schalter, Portiertheke",
+      "target_em": 300.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "4.1": {
+      "ref": "4.1",
+      "category": "4 Büros und büroähnliche Arbeitsbereiche",
+      "name": "Ablegen, Kopieren",
+      "target_em": 300.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "4.2": {
+      "ref": "4.2",
+      "category": "4 Büros und büroähnliche Arbeitsbereiche",
+      "name": "Schreiben, Lesen, Datenverarbeitung",
+      "target_em": 500.0,
+      "min_ra": 80.0,
+      "target_ev": 175.0,
+      "remarks": "Ēv ≥ 175 lx",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "4.3": {
+      "ref": "4.3",
+      "category": "4 Büros und büroähnliche Arbeitsbereiche",
+      "name": "Technisches Zeichnen (Handzeichnen)",
+      "target_em": 750.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    },
+    "4.4": {
+      "ref": "4.4",
+      "category": "4 Büros und büroähnliche Arbeitsbereiche",
+      "name": "Archive",
+      "target_em": 200.0,
+      "min_ra": 80.0,
+      "target_ev": null,
+      "remarks": "",
+      "norm_source": "ASR A3.4 Anhang 3"
+    }
+  }
+}

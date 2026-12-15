@@ -1,0 +1,11 @@
+{
+  "catalog": [
+    {
+      "family_pattern": ".*Oleveon.*|.*Trilux.*|.*7663140.*|.*ML-840.*|.*Wannenleuchte.*|.*Feuchtraum.*",
+      "type_pattern": ".*",
+      "ldt_file": "OLEVEONF_12_B_22-68_16_ML-840_STAGE_3__TOC_7663140.ldt",
+      "nominal_flux": 3100.0,
+      "description": "Trilux Oleveon Fit Feuchtraumleuchte 3100 lm 4000K"
+    }
+  ]
+}
