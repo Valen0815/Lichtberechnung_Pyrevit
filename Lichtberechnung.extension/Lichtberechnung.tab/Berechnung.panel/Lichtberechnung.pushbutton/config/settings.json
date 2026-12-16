@@ -13,5 +13,7 @@
     "issues": "LB_Hinweise",
     "calculated_at": "LB_Berechnet_am"
   },
-  "write_results_after_calculation": false
+  "write_results_after_calculation": false,
+  "_hinweis_lichtpunkt": "light_point_from_geometry: Lichtpunkthöhe aus der Unterkante (bei nach oben strahlenden Leuchten Oberkante) der Leuchtengeometrie in Revit statt aus dem Einfügepunkt der Familie. false = Einfügepunkt verwenden.",
+  "light_point_from_geometry": true
 }

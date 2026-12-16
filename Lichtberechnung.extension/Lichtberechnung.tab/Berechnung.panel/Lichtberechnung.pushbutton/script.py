@@ -110,6 +110,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             pass
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
         self.tool_settings = load_tool_settings(cur_dir)
+        FixtureExtractor.USE_GEOMETRY_LIGHT_POINT = bool(self.tool_settings.get("light_point_from_geometry", True))
         self.ldt_library = LdtLibrary(self.storage_dir, cur_dir, self.tool_settings)
         # Schreibzugriffe aus dem modelllosen Fenster laufen über ein ExternalEvent (PLAN.md 3.2)
         self.revit_actions = RevitActionQueue()

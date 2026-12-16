@@ -41,6 +41,7 @@ DEFAULT_SETTINGS = {
     "result_parameters": {},
     # Nach "Berechnen" die Ergebnisse sofort in die Räume schreiben
     "write_results_after_calculation": False,
+    "light_point_from_geometry": True,
 }
 
 
@@ -74,6 +75,7 @@ def load_tool_settings(tool_dir):
     from .result_parameters import normalize_parameter_mapping
     settings["result_parameters"] = normalize_parameter_mapping(settings.get("result_parameters"))
     settings["write_results_after_calculation"] = bool(settings.get("write_results_after_calculation"))
+    settings["light_point_from_geometry"] = bool(settings.get("light_point_from_geometry", True))
     return settings
 
 

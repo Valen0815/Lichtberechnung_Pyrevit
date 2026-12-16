@@ -648,7 +648,14 @@
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Familie" Binding="{Binding FamilyName}" Width="200" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Familientyp" Binding="{Binding TypeName}" Width="110" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Montagehöhe h" Binding="{Binding HeightStr}" Width="105" FontWeight="SemiBold" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Lichtpunkthöhe" Binding="{Binding HeightStr}" Width="105" FontWeight="SemiBold" IsReadOnly="True">
+                                    <DataGridTextColumn.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="ToolTip" Value="{Binding LightPointTooltip}"/>
+                                        </Style>
+                                    </DataGridTextColumn.CellStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Einfügepunkt" Binding="{Binding InsertionHeightStr}" Width="95" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Raumkoordinaten (X, Y, Z)" Binding="{Binding PositionStr}" Width="175" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Drehung" Binding="{Binding RotationStr}" Width="65" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Lichtstrom" Binding="{Binding FluxStr}" Width="85" IsReadOnly="True"/>

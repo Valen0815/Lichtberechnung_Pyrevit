@@ -387,6 +387,25 @@ class LuminaireViewModel(System.Object):
         return u"{:.2f} m".format(self.luminaire.z)
 
     @property
+    def InsertionHeightStr(self):
+        ins = getattr(self.luminaire, "insertion_z", None)
+        if ins is None:
+            return u"–"
+        if self.room_geometry and getattr(self.room_geometry, "level_elevation", None) is not None:
+            ins = ins - self.room_geometry.level_elevation
+        return u"{:.2f} m".format(ins)
+
+    @property
+    def LightPointTooltip(self):
+        ins = getattr(self.luminaire, "insertion_z", None)
+        if ins is None:
+            return u"Lichtpunkt = Einfügepunkt der Familie"
+        d = ins - self.luminaire.z
+        if abs(d) < 0.005:
+            return u"Lichtpunkt = Einfügepunkt der Familie"
+        return u"Lichtpunkt {:.2f} m {} dem Einfügepunkt (Unter-/Oberkante der Leuchtengeometrie)".format(abs(d), u"unter" if d > 0 else u"über")
+
+    @property
     def PositionStr(self):
         if self.room_geometry and getattr(self.room_geometry, "bounding_box", None):
             bbox = self.room_geometry.bounding_box

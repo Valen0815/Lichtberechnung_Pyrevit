@@ -8,7 +8,7 @@ Transforms coordinates from Revit feet to SI meters.
 
 import math
 import re
-from core.models import Luminaire
+from core.models import Luminaire, compute_light_point_z
 from core.logger import log_warning, log_info
 from core.config import (
     FEET_TO_METERS, Z_FLOOR_TOLERANCE_LOWER, Z_CEILING_TOLERANCE_UPPER,
@@ -38,6 +38,8 @@ PHOTOMETRIC_PARAM_NAMES = [
 
 
 class FixtureExtractor(object):
+    # Lichtpunkt aus der Unterkante der Leuchtengeometrie statt aus dem Einfügepunkt (settings: light_point_from_geometry)
+    USE_GEOMETRY_LIGHT_POINT = True
     """
     Extracts Lighting Fixtures (OST_LightingFixtures) and maps them into Luminaire models.
     """
@@ -408,7 +410,26 @@ class FixtureExtractor(object):
         except Exception:
             pass
 
-        return Luminaire(
+        # Lichtpunkt: Unter- bzw. Oberkante der Leuchtengeometrie (unabhängig vom Einfügepunkt der Familie)
+        insertion_z = z_m
+        if cls.USE_GEOMETRY_LIGHT_POINT:
+            bmin = bmax = None
+            try:
+                bb = elem.get_BoundingBox(None)
+                if bb is not None:
+                    oz = 0.0
+                    try:
+                        if bb.Transform is not None:
+                            oz = float(bb.Transform.Origin.Z)
+                    except Exception:
+                        oz = 0.0
+                    bmin = (float(bb.Min.Z) + oz) * FEET_TO_METERS
+                    bmax = (float(bb.Max.Z) + oz) * FEET_TO_METERS
+            except Exception:
+                bmin = bmax = None
+            z_m, _src = compute_light_point_z(insertion_z, bmin, bmax, emit_downwards)
+
+        lum = Luminaire(
             luminaire_id=elem_id,
             family_name=family_name,
             type_name=type_name,
@@ -423,6 +444,8 @@ class FixtureExtractor(object):
             rotation_matrix=rot_matrix,
             family_long_axis=long_axis
         )
+        lum.insertion_z = insertion_z
+        return lum
 
     @classmethod
     def prepare_fixtures_cache(cls, doc, all_fixtures=None, family_long_axis_map=None, warnings_collector=None):

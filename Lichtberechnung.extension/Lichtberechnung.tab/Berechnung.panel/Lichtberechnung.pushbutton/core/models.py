@@ -156,6 +156,29 @@ class RoomGeometry(object):
 from .photometry import PhotometricData
 
 
+# Lichtpunkt aus der Leuchtengeometrie (Umgrenzungsrahmen der Revit-Familie)
+LIGHT_POINT_MAX_GEOMETRY_HEIGHT = 2.5   # m; höhere Rahmen (z. B. Lichtkegel-Körper) werden nicht verwendet
+LIGHT_POINT_MAX_ABOVE_INSERTION = 0.5   # m
+LIGHT_POINT_MAX_BELOW_INSERTION = 2.5   # m
+
+
+def compute_light_point_z(insertion_z, bbox_min_z, bbox_max_z, emit_downwards=True):
+    """
+    Lichtpunkthöhe (Mitte der leuchtenden Fläche): bei nach unten strahlenden Leuchten die Unterkante
+    der Leuchtengeometrie, bei nach oben strahlenden die Oberkante. Unplausible Rahmen (fehlend, zu hoch,
+    weit weg vom Einfügepunkt) -> Einfügepunkt. Gibt (z, quelle) zurück, quelle = "geometry" | "insertion".
+    """
+    if bbox_min_z is None or bbox_max_z is None:
+        return insertion_z, "insertion"
+    height = bbox_max_z - bbox_min_z
+    if height <= 1e-6 or height > LIGHT_POINT_MAX_GEOMETRY_HEIGHT:
+        return insertion_z, "insertion"
+    cand = bbox_min_z if emit_downwards else bbox_max_z
+    if cand > insertion_z + LIGHT_POINT_MAX_ABOVE_INSERTION or cand < insertion_z - LIGHT_POINT_MAX_BELOW_INSERTION:
+        return insertion_z, "insertion"
+    return cand, "geometry"
+
+
 class Luminaire(object):
     """
     Represents an installed lighting fixture with position, orientation,
@@ -192,6 +215,8 @@ class Luminaire(object):
         self.family_long_axis = str(family_long_axis or "Y").upper()
         self.mounting = str(mounting or "flush_ceiling").lower()
         self.suspension_distance = float(suspension_distance) if suspension_distance is not None else 0.0
+        # Einfügepunkt der Revit-Familie (nur Anzeige); z ist der Lichtpunkt
+        self.insertion_z = None
 
 
     @property

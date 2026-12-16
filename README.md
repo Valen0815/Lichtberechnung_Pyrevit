@@ -32,6 +32,9 @@ kopiert werden.
 - Projektdaten liegen neben der Zentraldatei in `Lichtberechnung/` (Ergebnisse,
   LDT-Dateien, Datenblätter, Berichte). Mehrere Personen können gleichzeitig
   speichern; die Datei wird zusammengeführt.
+- Lichtpunkthöhe: Standardmäßig rechnet das Tool ab der Unterkante der
+  Leuchtengeometrie in Revit, nicht ab dem Einfügepunkt der Familie
+  (`light_point_from_geometry`). Die Leuchtentabelle zeigt beide Höhen.
 
 ## Aufbau
 
