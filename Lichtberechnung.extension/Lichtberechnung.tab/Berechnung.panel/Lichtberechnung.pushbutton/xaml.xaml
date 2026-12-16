@@ -398,8 +398,9 @@
                                         <TextBlock x:Name="TxtActiveRoomArea" Text="0.00 m²" FontWeight="Bold" FontSize="15" Foreground="#0F172A"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Margin="0,0,10,0">
-                                        <TextBlock Text="Lichte Raumhöhe:" FontSize="11" Foreground="#64748B"/>
+                                        <TextBlock Text="Deckenhöhe:" FontSize="11" Foreground="#64748B"/>
                                         <TextBlock x:Name="TxtActiveRoomHeight" Text="0.00 m" FontWeight="Bold" FontSize="15" Foreground="#0F172A"/>
+                                        <TextBlock x:Name="TxtActiveRoomHeightSource" Text="" FontSize="11" Foreground="#2563EB" TextTrimming="CharacterEllipsis" ToolTip="Woher die Deckenhöhe für die Berechnung stammt"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button x:Name="BtnShowRoomInModel" Content="Im Modell zeigen" Style="{StaticResource ToolButton}" Margin="0,0,6,0" ToolTip="Wählt diesen Raum in Revit aus und zoomt auf ihn"/>
@@ -500,6 +501,8 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="12"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="12"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <!-- Zielbeleuchtungsstärke & Gleichmäßigkeit U0 -->
@@ -541,6 +544,17 @@
                                     <TextBlock Text="Reflexionsgrade (Decke / Wand / Boden) [%]:" FontWeight="SemiBold"/>
                                     <TextBox x:Name="TxtReflectances" Text="70 / 50 / 20" Margin="0,4,0,2"/>
                                     <TextBlock Text="Empfehlung nach EN 12464-1: 70–90% / 50–80% / 20–60%" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                </StackPanel>
+
+                                <!-- Deckenhöhe (leer = automatisch) -->
+                                <StackPanel Grid.Row="4" Grid.Column="0">
+                                    <TextBlock Text="Deckenhöhe [m] (leer = automatisch):" FontWeight="SemiBold"/>
+                                    <TextBox x:Name="TxtCeilingHeight" Text="" Margin="0,4,0,2" ToolTip="Lichte Höhe bis Unterkante Decke über Fußboden. Leer lassen, damit das Tool sie aus dem Modell ermittelt."/>
+                                    <TextBlock Text="Nur eintragen, wenn die ermittelte Höhe (siehe Raumkopf) nicht stimmt, z. B. ohne Architekturmodell" FontSize="11" Foreground="#64748B" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="4" Grid.Column="2">
+                                    <TextBlock Text="Automatische Ermittlung (Reihenfolge):" FontWeight="SemiBold"/>
+                                    <TextBlock FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0" Text="1. Raumparameter (z. B. LB_Deckenhoehe) · 2. Decke im eigenen oder verknüpften Modell · 3. Rohdecke · 4. Montagehöhe der Deckenleuchten · 5. Höhe des Revit-Raums"/>
                                 </StackPanel>
                             </Grid>
 

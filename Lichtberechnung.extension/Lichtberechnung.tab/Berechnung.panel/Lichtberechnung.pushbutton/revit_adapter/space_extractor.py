@@ -11,6 +11,7 @@ import re
 from core.models import RoomGeometry
 from core.geometry import polygon_area
 from revit_adapter.common import get_element_id_int
+from revit_adapter.ceiling_finder import CeilingFinder
 
 FEET_TO_METERS = 0.3048
 SQFT_TO_SQMETERS = 0.09290304
@@ -364,7 +365,7 @@ class SpaceExtractor(object):
         num_param = space.LookupParameter(u"Nummer") or space.LookupParameter(u"Number")
         room_number = num_param.AsString() if (num_param and num_param.AsString()) else str(get_element_id_int(space))
 
-        return RoomGeometry(
+        geom = RoomGeometry(
             room_id=get_element_id_int(space),
             name=room_name,
             number=room_number,
@@ -376,3 +377,5 @@ class SpaceExtractor(object):
             level_name=level_name,
             level_id=level_id_int
         )
+        # Deckenhöhe aus Raumparameter oder Decke/Rohdecke im Modell bzw. in Verknüpfungen
+        return CeilingFinder.apply(space, geom)

@@ -15,5 +15,12 @@
   },
   "write_results_after_calculation": false,
   "_hinweis_lichtpunkt": "light_point_from_geometry: Lichtpunkthöhe aus der Unterkante (bei nach oben strahlenden Leuchten Oberkante) der Leuchtengeometrie in Revit statt aus dem Einfügepunkt der Familie. false = Einfügepunkt verwenden.",
-  "light_point_from_geometry": true
+  "light_point_from_geometry": true,
+  "_hinweis_deckenhoehe": "Deckenhöhe je Raum (für Indirektlicht und Wände): eigener Wert im Tool > Raumparameter (ceiling_height_parameters, erster gefüllter; Länge, Zahl oder Text wie '3,00' / '3000 mm') > Decke bzw. Rohdecke im Modell und in geladenen Verknüpfungen (ceiling_from_model) > Montagehöhe der Deckenleuchten > Höhe des MEP-Raums.",
+  "ceiling_height_parameters": [
+    "Lichte Raumhöhe",
+    "Deckenhöhe",
+    "LB_Deckenhoehe"
+  ],
+  "ceiling_from_model": true
 }

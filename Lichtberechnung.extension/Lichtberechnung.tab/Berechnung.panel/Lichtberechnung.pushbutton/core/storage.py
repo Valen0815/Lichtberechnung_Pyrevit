@@ -13,6 +13,7 @@ import codecs
 import hashlib
 from core.logger import log_info
 from core.models import effective_light_point_z
+from core.ceiling import resolve_ceiling_height
 
 try:
     import System
@@ -188,7 +189,9 @@ def compute_room_fingerprint(room_geometry, luminaires, settings=None):
 
     if room_geometry:
         components.append("{:.2f}".format(getattr(room_geometry, "area", 0.0) or 0.0))
-        components.append("{:.3f}".format(getattr(room_geometry, "height", 0.0) or 0.0))
+        _ch, _src, _lbl = resolve_ceiling_height(room_geometry, luminaires,
+                                                 getattr(settings, "ceiling_height", None) if settings else None)
+        components.append("{:.3f}".format(_ch or 0.0))
         components.append("{:.3f}".format(getattr(room_geometry, "level_elevation", 0.0) or 0.0))
         poly = getattr(room_geometry, "outer_boundary", []) or []
         components.append(str(len(poly)))
@@ -297,10 +300,13 @@ def serialize_room_vm(vm):
         r_geom = getattr(vm.result, "room_geometry", None)
         floor_elev = round(getattr(r_geom, "level_elevation", 0.0), 3) if r_geom else 0.0
         r_h = round(getattr(r_geom, "height", 2.80), 3) if r_geom else 2.80
+        r_ceiling_label = getattr(vm.result, "ceiling_label", None)
 
         res_dict = {
             "level_elevation": floor_elev,
             "room_height": r_h,
+            "ceiling_source": getattr(vm.result, "ceiling_source", None),
+            "ceiling_label": r_ceiling_label,
             "em": round(vm.result.em, 2),
             "em_direct": round(getattr(vm.result, "em_direct", vm.result.em), 2),
             "em_indirect": round(getattr(vm.result, "em_indirect", 0.0), 2),

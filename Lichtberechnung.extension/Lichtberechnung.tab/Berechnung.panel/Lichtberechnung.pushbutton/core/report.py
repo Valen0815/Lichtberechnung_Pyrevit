@@ -642,6 +642,14 @@ def _build_ugr_html(ugr):
             u'{}<ul style="font-size:11px; color:#475569; margin:6px 0 0 16px;">{}</ul>').format(body, notes)
 
 
+def ceiling_note_html(result):
+    """Quelle der Deckenhöhe als kleiner Zusatz hinter dem Wert (leer, wenn unbekannt)."""
+    label = getattr(result, "ceiling_label", None)
+    if not label:
+        return u""
+    return u' <span style="font-weight:normal;color:#64748B;">({})</span>'.format(escape_html(label))
+
+
 def generate_html_report(result, project_name=None, revit_version=None, output_path=None, project_info=None, room_geometry=None):
     """
     Generates a comprehensive, professional calculation report formatted as an HTML document
@@ -901,6 +909,7 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
         room_type=escape_html(result.settings.room_type),
         room_area=result.room_area,
         room_height=getattr(result, "room_height", 2.80),
+        ceiling_note=ceiling_note_html(result),
         meta_html=meta_html,
         warning_banner_html=warning_banner_html,
         norm_areas_table_html=norm_areas_table_html,
@@ -1284,6 +1293,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
             room_type=h(getattr(cs, "room_type", u"")),
             room_area=float(getattr(r, "room_area", 0.0) or 0.0),
             room_h=float(getattr(r, "room_height", 2.80) or 2.80),
+            ceiling_note=ceiling_note_html(r),
             target_lux=float(getattr(cs, "target_illuminance", 500.0) or 500.0),
             target_source=h(clean_target_source),
             calc_h=float(getattr(cs, "calc_height", 0.75) or 0.75),

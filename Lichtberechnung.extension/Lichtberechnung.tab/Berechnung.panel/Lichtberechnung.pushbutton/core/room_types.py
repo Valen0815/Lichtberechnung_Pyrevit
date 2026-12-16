@@ -189,6 +189,8 @@ def settings_for_room_type(base_settings, room_type):
         "surrounding_area_geometry": None,
         "background_area_geometry": None,
         "is_partial_area_lighting": False,
+        # eigene Deckenhöhe gilt nur für den Raum, in dem sie eingegeben wurde
+        "ceiling_height": None,
         "target_source": u"Raumtyp '{}'".format(rt.get("name", u"")),
     }
     for src, dst in (("calc_height", "calc_height"), ("maintenance_factor", "maintenance_factor"),

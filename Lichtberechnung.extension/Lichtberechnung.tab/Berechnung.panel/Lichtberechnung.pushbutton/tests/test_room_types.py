@@ -186,6 +186,14 @@ class TestRequirements(unittest.TestCase):
         self.assertAlmostEqual(s.target_illuminance, 100.0)
         self.assertEqual(s.room_type, self.flur["name"])
 
+    def test_settings_for_room_type_drops_own_ceiling_height(self):
+        # Die eigene Deckenhöhe des aktiven Raums darf nicht auf andere Räume übergehen
+        base = CalculationSettings(ceiling_height=2.60)
+        s = settings_for_room_type(base, self.flur)
+        self.assertIsNone(s.ceiling_height)
+        kept = apply_room_type(base, self.flur, keep_user_targets=True)
+        self.assertAlmostEqual(kept.ceiling_height, 2.60)
+
 
 class TestSettingsRoundTrip(unittest.TestCase):
 

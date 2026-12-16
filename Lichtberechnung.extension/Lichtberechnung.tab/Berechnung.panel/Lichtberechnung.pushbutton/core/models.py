@@ -92,6 +92,11 @@ class RoomGeometry(object):
         self.level_elevation = float(level_elevation) if level_elevation is not None else 0.0
         self.level_name = level_name or u""
         self.level_id = level_id
+        # Deckenhöhe aus Revit (relativ zum Fußboden): Raumparameter, Decke oder Rohdecke im Modell
+        # (core/ceiling.py). None = nicht ermittelt; dann gelten Leuchten bzw. height.
+        self.ceiling_height = None
+        self.ceiling_source = None
+        self.ceiling_label = None
         self._bbox = None
 
     @property
@@ -148,7 +153,10 @@ class RoomGeometry(object):
             "height": self.height,
             "outer_boundary": self.outer_boundary,
             "inner_boundaries": self.inner_boundaries,
-            "bounding_box": list(self.bounding_box)
+            "bounding_box": list(self.bounding_box),
+            "ceiling_height": self.ceiling_height,
+            "ceiling_source": self.ceiling_source,
+            "ceiling_label": self.ceiling_label
         }
 
 
@@ -548,7 +556,8 @@ class CalculationSettings(object):
                  compare_profiles=False,
                  is_partial_area_lighting=False,
                  target_ev=None,
-                 requirements_verified=True):
+                 requirements_verified=True,
+                 ceiling_height=None):
         self.normative_profile = str(normative_profile or DEFAULT_NORMATIVE_PROFILE)
         self.work_posture = str(work_posture or DEFAULT_WORK_POSTURE).lower()
         plane_info = ASR_REFERENCE_PLANES.get(self.work_posture, ASR_REFERENCE_PLANES["sitting"])
@@ -601,6 +610,8 @@ class CalculationSettings(object):
         self.is_partial_area_lighting = bool(is_partial_area_lighting)
         # False: Anforderungswerte des Raumtyps sind Vorschlagswerte (nicht gegen Normtext geprüft)
         self.requirements_verified = bool(requirements_verified)
+        # Eigene Deckenhöhe des Raums in m (None = automatisch, siehe core/ceiling.py)
+        self.ceiling_height = float(ceiling_height) if ceiling_height not in (None, "") else None
 
         self.grid_profile = grid_profile or GridProfile(
             norm_version=self.normative_profile,
@@ -655,6 +666,7 @@ class CalculationSettings(object):
             "surrounding_area_geometry": self.surrounding_area_geometry,
             "background_area_geometry": self.background_area_geometry,
             "requirements_verified": self.requirements_verified,
+            "ceiling_height": self.ceiling_height,
             "grid_custom_spacing": getattr(self.grid_profile, "custom_spacing", None) if self.grid_profile else None
         }
 
@@ -702,7 +714,8 @@ class CalculationSettings(object):
             compare_profiles=data.get("compare_profiles", False),
             is_partial_area_lighting=data.get("is_partial_area_lighting", False),
             target_ev=data.get("target_ev"),
-            requirements_verified=data.get("requirements_verified", True)
+            requirements_verified=data.get("requirements_verified", True),
+            ceiling_height=data.get("ceiling_height")
         )
 
         # Rasterweite: fest (Zahl) oder automatisch nach EN 12464-1 (None)

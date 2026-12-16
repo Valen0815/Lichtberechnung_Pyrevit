@@ -42,6 +42,9 @@ DEFAULT_SETTINGS = {
     # Nach "Berechnen" die Ergebnisse sofort in die Räume schreiben
     "write_results_after_calculation": False,
     "light_point_from_geometry": True,
+    # Deckenhöhe: Raumparameter (erster gefüllter) und Suche in Decken/Rohdecken des Modells und der Verknüpfungen
+    "ceiling_height_parameters": [u"Lichte Raumhöhe", u"Deckenhöhe", u"LB_Deckenhoehe"],
+    "ceiling_from_model": True,
 }
 
 

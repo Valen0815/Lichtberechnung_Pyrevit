@@ -8,6 +8,7 @@ Completely independent of Revit API. Target environment: CPython 3.12 (pyRevit C
 import copy
 import math
 from .models import CalculationResult, CalculationPoint, CalculationSettings, effective_light_point_z
+from .ceiling import resolve_ceiling_height, luminaires_above_ceiling
 from .grid import generate_calculation_grid
 from .ldt_parser import LDTParser
 from .config import (DEFAULT_MF_ASSUMPTIONS, DEFAULT_EVALUATION_STANDARD,
@@ -82,7 +83,11 @@ class LightingEngine(object):
             settings = CalculationSettings()
 
         world_room = room_geometry
+        # Deckenhöhe (manuell > Raumparameter > Decke/Rohdecke im Modell > Leuchten > Revit-Raum)
+        ceiling_h, ceiling_src, ceiling_label = resolve_ceiling_height(
+            world_room, luminaires, getattr(settings, "ceiling_height", None))
         room_geometry, floor_z = _localize_room(world_room)
+        room_geometry.height = ceiling_h
         luminaires = _localize_luminaires(luminaires, floor_z)
 
         if progress_callback:
@@ -252,6 +257,14 @@ class LightingEngine(object):
 
         # 4. Result evaluation
         result = CalculationResult(room_geometry, settings, active_luminaires, points)
+        result.ceiling_source = ceiling_src
+        result.ceiling_label = ceiling_label
+        above = luminaires_above_ceiling(active_luminaires, ceiling_h)
+        if above:
+            result.warnings.append(
+                u"{} Leuchte(n) liegen über der Deckenhöhe {:.2f} m ({}), höchste um {:.2f} m. Modell bzw. "
+                u"Deckenhöhe prüfen.".format(len(above), ceiling_h, ceiling_label,
+                                           max(l.z for l in above) - ceiling_h))
         result.patch_count = len(patches)
         result.radiosity_patches = patches
         result.indirect_method = indirect_method if include_inter else "none"
@@ -334,8 +347,14 @@ class LightingEngine(object):
                 pt.z += floor_z
             for lum in result.luminaires:
                 lum.z += floor_z
-        result.geometry = world_room
-        result.room_geometry = world_room
+        # Weltgeometrie mit der verwendeten Deckenhöhe (Bericht und Speicherung zeigen diese Höhe)
+        world = world_room
+        used_h = getattr(result, "room_height", world_room.height)
+        if abs(float(used_h) - float(world_room.height)) > 1e-9:
+            world = copy.copy(world_room)
+            world.height = used_h
+        result.geometry = world
+        result.room_geometry = world
         result.level_elevation = floor_z
 
     @classmethod

@@ -35,6 +35,17 @@ kopiert werden.
 - Lichtpunkthöhe: Standardmäßig rechnet das Tool ab der Unterkante der
   Leuchtengeometrie in Revit, nicht ab dem Einfügepunkt der Familie
   (`light_point_from_geometry`). Die Leuchtentabelle zeigt beide Höhen.
+- Deckenhöhe (für Indirektlicht, Decken- und Wandwerte): Das Tool sucht sie in
+  dieser Reihenfolge:
+  1. eigener Wert im Feld „Deckenhöhe“ des Raums,
+  2. Raumparameter (`ceiling_height_parameters`, Standard: `LB_Deckenhoehe`,
+     „Lichte Raumhöhe“, „Deckenhöhe“),
+  3. Decke im eigenen oder einem geladenen verknüpften Modell
+     (`ceiling_from_model`), sonst die Rohdecke,
+  4. Montagehöhe der Deckenleuchten (Projekte ohne Architekturmodell),
+  5. Höhe des MEP-Raums.
+
+  Die verwendete Quelle steht im Raumkopf und im Bericht.
 
 ## Aufbau
 

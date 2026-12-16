@@ -56,13 +56,21 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   ✅ Erledigt (`revit_adapter/space_extractor.py`, `script.py`,
   `tests/test_revit_units.py`). **Bitte in Revit an einem Projekt mit
   NN-Höhen gegenprüfen.**
-- [ ] **1.3 Lichte Raumhöhe / Deckenhöhe**: Die Raumhöhe kommt aus der
+- [x] **1.3 Lichte Raumhöhe / Deckenhöhe**: Die Raumhöhe kommt aus der
   BoundingBox des MEP-Raums (meist bis Rohdecke/Obergrenze), die Leuchten sitzen
   aber in der abgehängten Decke. Das verfälscht Radiosity (Decke zu hoch),
   Aufwärtslicht und Montageart. → Lichte Höhe ermitteln (Parameter, Deckenelement
   oder höchste Deckenleuchte), im UI anzeigen und überschreibbar machen.
   Montageart (Einbau/Anbau/abgehängt) aus dem Abstand zur Decke ableiten,
   bisher ist sie immer „flush_ceiling“.
+  ✅ Erledigt (`core/ceiling.py`, `revit_adapter/ceiling_finder.py`,
+  `tests/test_ceiling.py`). Reihenfolge: eigener Wert im Tool → Raumparameter
+  (`LB_Deckenhoehe`, „Lichte Raumhöhe“, „Deckenhöhe“) → Decke im eigenen oder
+  einem verknüpften Modell (Schnitt mit der Deckengeometrie an 9 Stichpunkten)
+  → Rohdecke → Montagehöhe der Deckenleuchten → Höhe des MEP-Raums. Quelle steht
+  im Raumkopf und im Bericht; Hinweis, wenn Leuchten über der Decke liegen. Die
+  Montageart ergibt sich über die Lichtpunkthöhe aus Geometrie bzw. LDT.
+  **Bitte in Revit mit verknüpftem Architekturmodell gegenprüfen.**
 - [x] **1.4 Soll-Beleuchtungsstärke aus Revit-Parameter**: `AsDouble()` liefert
   die interne Einheit (lm/ft²), nicht lx: 500 lx kommen als ~46 an. → Umrechnung
   über `UnitUtils`, Text- und Zahlparameter unterstützen.

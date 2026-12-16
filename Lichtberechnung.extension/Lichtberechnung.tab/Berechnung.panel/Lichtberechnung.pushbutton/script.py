@@ -71,6 +71,11 @@ from revit_adapter.common import (
 )
 from revit_adapter.space_extractor import SpaceExtractor, get_level_elevation_ft
 from revit_adapter.fixture_extractor import FixtureExtractor
+from revit_adapter.ceiling_finder import CeilingFinder
+from core.ceiling import (
+    resolve_ceiling_height, parse_length_m, is_plausible as ceiling_is_plausible,
+    CEILING_MIN, CEILING_MAX
+)
 from revit_adapter.external_event import RevitActionQueue
 from revit_adapter.result_writer import write_room_results
 
@@ -111,12 +116,14 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
         self.tool_settings = load_tool_settings(cur_dir)
         FixtureExtractor.USE_GEOMETRY_LIGHT_POINT = bool(self.tool_settings.get("light_point_from_geometry", True))
+        CeilingFinder.configure(self.doc, self.tool_settings)
         self.ldt_library = LdtLibrary(self.storage_dir, cur_dir, self.tool_settings)
         # Schreibzugriffe aus dem modelllosen Fenster laufen über ein ExternalEvent (PLAN.md 3.2)
         self.revit_actions = RevitActionQueue()
         self.room_models = []
         self.all_fixtures_elements = None  # Cache on demand
         self.cached_fixture_tuples = None
+        CeilingFinder.reset()
         self.room_presets = []
         self.room_presets_objs = []
         self.luminaire_catalog = []
@@ -833,6 +840,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                                 res_obj.view_flip_v = vm.custom_flip_v
                                 res_obj.model_fingerprint = r_dict.get("model_fingerprint")
                                 res_obj.is_outdated = False
+                                res_obj.ceiling_source = r_dict.get("ceiling_source")
+                                res_obj.ceiling_label = r_dict.get("ceiling_label")
                                 # Bewertung (Em, U0, Wand, Decke, UGR ...) und Hinweise wie berechnet
                                 apply_result_summary(res_obj, r_dict.get("summary"))
 
@@ -1364,6 +1373,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                 self.TxtActiveRoomName.Text = u"{} (Keine Geometrie / Nicht platziert)".format(selected_vm.Name)
                 self.TxtActiveRoomArea.Text = u"0.00 m²"
                 self.TxtActiveRoomHeight.Text = u"0.00 m"
+                self._set_ceiling_source_text(u"")
                 self.DgLuminaires.ItemsSource = ObservableCollection[System.Object]()
                 self.clear_result_display()
                 self.TxtStatus.Text = u"Raum '{}' hat keine berechenbare Raumgeometrie im Modell.".format(selected_vm.Name)
@@ -1371,7 +1381,7 @@ class LichtberechnungWindow(forms.WPFWindow):
 
             self.TxtActiveRoomName.Text = u"{} (Nr. {})".format(geom.name, geom.number)
             self.TxtActiveRoomArea.Text = u"{:.2f} m²".format(geom.area)
-            self.TxtActiveRoomHeight.Text = u"{:.2f} m".format(geom.height)
+            self.show_ceiling_height(selected_vm)
 
             # Determine room type: stored type, else keyword match on the room name
             type_hit = self.resolve_room_type(selected_vm)
@@ -1418,6 +1428,9 @@ class LichtberechnungWindow(forms.WPFWindow):
             if hasattr(self, "TxtTargetU0") and self.TxtTargetU0:
                 self.TxtTargetU0.Text = u"{:.2f}".format(getattr(cs, "target_u0", 0.60) if cs.target_u0 is not None else 0.60)
             self.TxtCalcHeight.Text = u"{:.2f}".format(cs.calc_height)
+            if hasattr(self, "TxtCeilingHeight") and self.TxtCeilingHeight:
+                ch = getattr(cs, "ceiling_height", None)
+                self.TxtCeilingHeight.Text = u"{:.2f}".format(ch) if ch is not None else u""
             self.TxtMaintenanceFactor.Text = u"{:.2f}".format(cs.maintenance_factor) if cs.maintenance_factor is not None else u"0.80"
             self.TxtWallZone.Text = u"{:.2f}".format(cs.wall_zone_offset if cs.wall_zone_offset is not None else 0.50)
             if hasattr(self, "ChkExcludeBorderBand") and self.ChkExcludeBorderBand:
@@ -1475,6 +1488,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             if hasattr(self, "ChkInterreflections") and self.ChkInterreflections:
                 self.ChkInterreflections.IsChecked = cs.include_interreflections
         else:
+            if hasattr(self, "TxtCeilingHeight") and self.TxtCeilingHeight:
+                self.TxtCeilingHeight.Text = u""
             selected_preset = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
             if selected_preset:
                 self.apply_preset_to_inputs(selected_preset)
@@ -1490,6 +1505,28 @@ class LichtberechnungWindow(forms.WPFWindow):
         sub_item = self.CboSubCategory.SelectedItem if hasattr(self, "CboSubCategory") and self.CboSubCategory else None
         if cs is not None and sub_item is not None and getattr(cs, "room_type", None) != sub_item.Name:
             self.apply_preset_targets(sub_item)
+
+    def _set_ceiling_source_text(self, text):
+        if hasattr(self, "TxtActiveRoomHeightSource") and self.TxtActiveRoomHeightSource:
+            self.TxtActiveRoomHeightSource.Text = text or u""
+            self.TxtActiveRoomHeightSource.ToolTip = text or None
+
+    def show_ceiling_height(self, room_vm):
+        """Shows the ceiling height used for the calculation and where it comes from in the room header."""
+        geom = getattr(room_vm, "geometry", None) if room_vm else None
+        if not geom:
+            self.TxtActiveRoomHeight.Text = u"0.00 m"
+            self._set_ceiling_source_text(u"")
+            return
+        cs = getattr(room_vm, "custom_settings", None)
+        manual = getattr(cs, "ceiling_height", None) if cs is not None else None
+        try:
+            h, _src, label = resolve_ceiling_height(geom, getattr(room_vm, "luminaires", None), manual)
+        except Exception as ex:
+            log_warning(u"Deckenhöhe nicht ermittelbar: {}".format(ex))
+            h, label = float(getattr(geom, "height", 0.0) or 0.0), u""
+        self.TxtActiveRoomHeight.Text = u"{:.2f} m".format(h)
+        self._set_ceiling_source_text(label)
 
     def _show_room_details(self, selected_vm, geom):
         """Updates luminaire table, status line and result display for the selected room."""
@@ -1709,6 +1746,15 @@ class LichtberechnungWindow(forms.WPFWindow):
         except (ValueError, AttributeError):
             calc_h = 0.75
 
+        # Deckenhöhe: leer = automatisch (Raumparameter, Modell, Leuchten, Revit-Raum)
+        ceiling_h = None
+        if hasattr(self, "TxtCeilingHeight") and self.TxtCeilingHeight:
+            ceiling_h = parse_length_m(self.TxtCeilingHeight.Text)
+            if ceiling_h is not None and not ceiling_is_plausible(ceiling_h):
+                self.TxtStatus.Text = u"Deckenhöhe '{}' ist nicht plausibel ({:.2f}–{:.0f} m) und wird ignoriert.".format(
+                    self.TxtCeilingHeight.Text, CEILING_MIN, CEILING_MAX)
+                ceiling_h = None
+
         try:
             mf = float(self.TxtMaintenanceFactor.Text.replace(",", ".")) if (hasattr(self, "TxtMaintenanceFactor") and self.TxtMaintenanceFactor and self.TxtMaintenanceFactor.Text) else 0.80
         except (ValueError, AttributeError):
@@ -1842,7 +1888,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                 compare_profiles=compare_prof,
                 indirect_method=indirect_method,
                 target_patch_size=patch_size,
-                grid_custom_spacing=custom_sp
+                grid_custom_spacing=custom_sp,
+                ceiling_height=ceiling_h
             )
         else:
             cur = CalculationSettings(
@@ -1865,7 +1912,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                 compare_profiles=compare_prof,
                 indirect_method=indirect_method,
                 target_patch_size=patch_size,
-                grid_profile=grid_prof
+                grid_profile=grid_prof,
+                ceiling_height=ceiling_h
             )
 
         # Anforderungen (Wand, Decke, Ez, UGR, Normzeile) immer aus dem gewählten Raumtyp;
@@ -1887,6 +1935,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.active_room_vm.target_source = u"Manuelle Vorgabe ({:.0f} lx)".format(settings.target_illuminance)
             self.active_room_vm.custom_settings = settings
             self.store_room_type(self.active_room_vm, self.selected_room_type_hit())
+            self.show_ceiling_height(self.active_room_vm)
 
             self.TxtTargetSource.Text = u"Quelle: Manuelle Vorgabe ({:.0f} lx)".format(settings.target_illuminance)
             self.refresh_room_list(preserve_selection=True)
@@ -1969,6 +2018,7 @@ class LichtberechnungWindow(forms.WPFWindow):
         """
         self.all_fixtures_elements = None
         self.cached_fixture_tuples = None
+        CeilingFinder.reset()
         ui_settings = self.get_current_settings()
         need = []
         total = max(1, len(rooms))
@@ -2641,6 +2691,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             # 1. Clear fixture cache to capture moved/added/deleted fixtures
             self.all_fixtures_elements = None
             self.cached_fixture_tuples = None
+            CeilingFinder.reset()
 
             # 2. Reset loaded status on VM
             room_vm.is_loaded = False
@@ -2661,7 +2712,7 @@ class LichtberechnungWindow(forms.WPFWindow):
                 # Update UI fields
                 self.TxtActiveRoomName.Text = u"{} (Nr. {})".format(geom.name, geom.number)
                 self.TxtActiveRoomArea.Text = u"{:.2f} m²".format(geom.area)
-                self.TxtActiveRoomHeight.Text = u"{:.2f} m".format(geom.height)
+                self.show_ceiling_height(room_vm)
 
                 # Update luminaires table
                 lum_obs = ObservableCollection[System.Object]()
@@ -2694,6 +2745,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.load_cache()
             self.all_fixtures_elements = None
             self.cached_fixture_tuples = None
+            CeilingFinder.reset()
             self.load_rooms_fast()
             self.scan_project_luminaire_types()
             if self.active_room_vm:
@@ -3230,6 +3282,7 @@ class LichtberechnungWindow(forms.WPFWindow):
         """Forces a fresh re-scan of all fixtures across the entire model."""
         self.all_fixtures_elements = None
         self.cached_fixture_tuples = None
+        CeilingFinder.reset()
         self.scan_project_luminaire_types()
         self.TxtStatus.Text = u"Projektweite Leuchten neu gescannt: {} Typ(en) erfasst.".format(len(self.project_luminaire_types))
 

@@ -262,7 +262,7 @@ SINGLE_ROOM_HTML_TEMPLATE = u"""<!DOCTYPE html>
             <div class="metric-row"><span class="metric-label">Raumnummer:</span><span class="metric-value">{room_number}</span></div>
             <div class="metric-row"><span class="metric-label">Raumtyp:</span><span class="metric-value">{room_type}</span></div>
             <div class="metric-row"><span class="metric-label">Grundfläche:</span><span class="metric-value">{room_area:.2f} m²</span></div>
-            <div class="metric-row"><span class="metric-label">Lichte Raumhöhe:</span><span class="metric-value">{room_height:.2f} m</span></div>
+            <div class="metric-row"><span class="metric-label">Deckenhöhe:</span><span class="metric-value">{room_height:.2f} m{ceiling_note}</span></div>
         </div>
 
         <div class="card">
@@ -561,7 +561,7 @@ ROOM_DETAIL_PAGE_HTML_TEMPLATE = u"""
                     <div class="metric-row"><span class="metric-label">Raumnummer:</span><span class="metric-value">{room_num}</span></div>
                     <div class="metric-row"><span class="metric-label">Raumart / Norm:</span><span class="metric-value">{room_type}</span></div>
                     <div class="metric-row"><span class="metric-label">Netto-Grundfläche:</span><span class="metric-value">{room_area:.2f} m²</span></div>
-                    <div class="metric-row"><span class="metric-label">Lichte Raumhöhe:</span><span class="metric-value">{room_h:.2f} m</span></div>
+                    <div class="metric-row"><span class="metric-label">Deckenhöhe:</span><span class="metric-value">{room_h:.2f} m{ceiling_note}</span></div>
                 </div>
                 <div class="card compact-card">
                     <div class="metric-row"><span class="metric-label">Soll-Beleuchtungsstärke:</span><span class="metric-value highlight">{target_lux:.0f} lx</span></div>
