@@ -635,6 +635,45 @@ def solve_radiosity_system(F, e_dir_vec, rho_vec, method="auto"):
     return e_curr, exitance_vec
 
 
+# Nahfeld der Indirektberechnung: Patches näher als NEAR_FIELD_FACTOR x Patchgröße werden fein
+# (bis NEAR_FIELD_MAX_DIV x NEAR_FIELD_MAX_DIV) über ihre Eckpunkte integriert. Ohne das wird der
+# Indirektanteil an wandnahen Punkten deutlich unterschätzt (Ecke ca. -35 %).
+NEAR_FIELD_FACTOR = 3.0
+NEAR_FIELD_MAX_DIV = 16
+USE_ADAPTIVE_NEAR_FIELD = False   # vorgesehen: True, nach Freigabe der Golden-Master-Werte
+
+
+def _patch_form_factor_fine(px, py, pz, pn, patch, n):
+    """Formfaktor Punkt -> Viereck-Patch, numerisch mit n x n Teilflächen (bilinear über die Eckpunkte)."""
+    v = patch.vertices
+    nx, ny, nz = patch.normal
+    a = patch.area / float(n * n)
+    f = 0.0
+    for i in range(n):
+        u = (i + 0.5) / n
+        for k in range(n):
+            w = (k + 0.5) / n
+            c00 = (1.0 - u) * (1.0 - w)
+            c10 = u * (1.0 - w)
+            c11 = u * w
+            c01 = (1.0 - u) * w
+            qx = c00 * v[0][0] + c10 * v[1][0] + c11 * v[2][0] + c01 * v[3][0]
+            qy = c00 * v[0][1] + c10 * v[1][1] + c11 * v[2][1] + c01 * v[3][1]
+            qz = c00 * v[0][2] + c10 * v[1][2] + c11 * v[2][2] + c01 * v[3][2]
+            dx = qx - px
+            dy = qy - py
+            dz = qz - pz
+            r_sq = dx * dx + dy * dy + dz * dz
+            if r_sq < 1e-8:
+                continue
+            r = math.sqrt(r_sq)
+            cp = (pn[0] * dx + pn[1] * dy + pn[2] * dz) / r
+            cj = (-nx * dx - ny * dy - nz * dz) / r
+            if cp > 0.0 and cj > 0.0:
+                f += cp * cj / (math.pi * r_sq) * a
+    return f
+
+
 def compute_radiosity_indirect_on_points(points, patches, outer_boundary, is_convex=None):
     """
     CLASSIFICATION: FACHLICH-STANDARD (Indirektberechnung auf Nutzebene)
@@ -675,6 +714,18 @@ def compute_radiosity_indirect_on_points(points, patches, outer_boundary, is_con
                 continue
 
             r = math.sqrt(r_sq)
+
+            # Adaptives Nahfeld: fein integrieren (vor dem Kosinus-Test am Patchmittelpunkt,
+            # der bei teilweise sichtbaren Patches sonst den ganzen Patch verwirft)
+            if USE_ADAPTIVE_NEAR_FIELD and pj.vertices and len(pj.vertices) == 4:
+                size = math.sqrt(a_j)
+                if r < NEAR_FIELD_FACTOR * size:
+                    if not is_convex:
+                        if not is_segment_visible_in_prismatic_room((px, py), (cx, cy), outer_boundary):
+                            continue
+                    n_div = int(min(NEAR_FIELD_MAX_DIV, max(2, math.ceil(2.0 * NEAR_FIELD_FACTOR * size / r))))
+                    total_ind += _patch_form_factor_fine(px, py, pz, (pn_x, pn_y, pn_z), pj, n_div) * m_j
+                    continue
 
             # Cosine factors
             cos_p = (pn_x * dx + pn_y * dy + pn_z * dz) / r
