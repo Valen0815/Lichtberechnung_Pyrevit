@@ -274,11 +274,11 @@ class TestPhase2jFeatures(unittest.TestCase):
         ceiling_warns_v2 = [w for w in res_v2.warnings if u"weniger als 0.01 m unter der Decke" in w]
         self.assertEqual(len(ceiling_warns_v2), 0)
 
-        self.assertAlmostEqual(res_v2.em, 215.69, delta=0.2)
+        self.assertAlmostEqual(res_v2.em, 210.95, delta=0.2)
         self.assertAlmostEqual(res_v2.em_direct, 171.08, delta=0.2)
-        self.assertAlmostEqual(res_v2.em_indirect, 44.61, delta=0.2)
-        self.assertAlmostEqual(res_v2.u0, 0.731, delta=0.005)
-        self.assertAlmostEqual(res_v2.evaluation_areas["ceiling"].em, 68.40, delta=0.2)
+        self.assertAlmostEqual(res_v2.em_indirect, 39.87, delta=0.2)
+        self.assertAlmostEqual(res_v2.u0, 0.729, delta=0.005)
+        self.assertAlmostEqual(res_v2.evaluation_areas["ceiling"].em, 59.80, delta=0.2)
 
     def test_asr_database_rows_1_6_and_3_5_and_3_6(self):
         """Prüft die Aktualisierungen in requirements_asr_a3_4_2023.json."""

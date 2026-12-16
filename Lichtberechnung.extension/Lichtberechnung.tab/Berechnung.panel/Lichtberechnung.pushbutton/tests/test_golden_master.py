@@ -12,6 +12,11 @@ Geprüfte Referenzfälle:
 
 Dieser Test dient als unveränderliche Referenz für alle anstehenden Aufräumarbeiten.
 Er darf NICHT gelockert oder verändert werden.
+
+Änderung 2026-12 (vom Nutzer freigegeben): Teilquellen-Zerlegung im Nahfeld
+(core/direct.py, SUBSOURCE_TRIGGER = 1.0). Deckennahe Leuchten werden nicht mehr als
+Punktquelle gerechnet; dadurch sinken Decken- und Indirektwerte in Fall 2 und die
+Punkt-Hashes in Fall 2-4 ändern sich. Direktwerte auf der Nutzebene bleiben gleich.
 """
 
 import unittest
@@ -158,9 +163,9 @@ class TestGoldenMasterRegression(unittest.TestCase):
     def test_case_2_room_a_suspended(self):
         """
         Fall 2: Raum A – abgependelt (z = 2.70 m, mounting='suspended', 0.10 m unter Decke).
-        - Nutzebene (0.75 m, w = 0.50 m): 54 Pkt, Em = 215.69 lx, Em,dir = 171.08 lx, Em,ind = 44.61 lx, U0 = 0.731
-        - Decke (2.80 m, w = 0.50 m): 54 Pkt, Em = 68.40 lx, U0 = 0.610
-        - Wände (H = 2.80 m, w = 0.50 m): 396 Pkt, Em = 87.15 lx
+        - Nutzebene (0.75 m, w = 0.50 m): 54 Pkt, Em = 210.95 lx, Em,dir = 171.08 lx, Em,ind = 39.87 lx, U0 = 0.729
+        - Decke (2.80 m, w = 0.50 m): 54 Pkt, Em = 59.80 lx, U0 = 0.687
+        - Wände (H = 2.80 m, w = 0.50 m): 396 Pkt, Em = 100.81 lx
         - Unverteilter Lichtstrom: 0.00 lm (Aufwärtslicht trifft Decke direkt)
         - Keine Deckenabstandswarnung
         """
@@ -185,22 +190,22 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Nutzebene
         self.assertEqual(res.points_count, 54)
-        self.assertAlmostEqual(res.em, 215.69, delta=0.1, msg="Em Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.em, 210.95, delta=0.1, msg="Em Nutzebene Raum A abgependelt")
         self.assertAlmostEqual(res.em_direct, 171.08, delta=0.1, msg="Em,dir Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.em_indirect, 44.61, delta=0.1, msg="Em,ind Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.emin, 157.61, delta=0.1, msg="Emin Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.emax, 253.30, delta=0.2, msg="Emax Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.u0, 0.731, delta=0.003, msg="U0 Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.em_indirect, 39.87, delta=0.1, msg="Em,ind Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.emin, 153.77, delta=0.1, msg="Emin Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.emax, 247.98, delta=0.2, msg="Emax Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.u0, 0.729, delta=0.003, msg="U0 Nutzebene Raum A abgependelt")
 
         # Decke & Wände
         ceil_res = res.evaluation_areas["ceiling"]
         self.assertEqual(ceil_res.points_count, 54)
-        self.assertAlmostEqual(ceil_res.em, 68.40, delta=0.1, msg="Em Decke Raum A abgependelt")
-        self.assertAlmostEqual(ceil_res.u0, 0.610, delta=0.005, msg="U0 Decke Raum A abgependelt")
+        self.assertAlmostEqual(ceil_res.em, 59.80, delta=0.1, msg="Em Decke Raum A abgependelt")
+        self.assertAlmostEqual(ceil_res.u0, 0.687, delta=0.005, msg="U0 Decke Raum A abgependelt")
 
         wall_res = res.evaluation_areas["walls"]
         self.assertEqual(wall_res.points_count, 396)
-        self.assertAlmostEqual(wall_res.em, 103.92, delta=0.2, msg="Em Wände Raum A abgependelt (Gesamt)")
+        self.assertAlmostEqual(wall_res.em, 100.81, delta=0.2, msg="Em Wände Raum A abgependelt (Gesamt)")
 
         # Unverteilter Aufwärtslichtstrom muss 0 sein
         self.assertAlmostEqual(res.unassigned_upward_flux, 0.0, delta=0.01)
@@ -218,15 +223,15 @@ class TestGoldenMasterRegression(unittest.TestCase):
             CalculationPoint(6.1667, 4.1667, 0.75)
         ]
         p_inds = compute_radiosity_indirect_on_points(ref_points, res.radiosity_patches, poly_a)
-        self.assertAlmostEqual(p_inds[0], 41.79, delta=0.1, msg="P1 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[1], 45.36, delta=0.1, msg="P2 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[2], 42.31, delta=0.1, msg="P3 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[3], 42.92, delta=0.1, msg="P4 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[4], 45.36, delta=0.1, msg="P5 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[0], 37.75, delta=0.1, msg="P1 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[1], 40.84, delta=0.1, msg="P2 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[2], 37.86, delta=0.1, msg="P3 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[3], 39.08, delta=0.1, msg="P4 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[4], 40.84, delta=0.1, msg="P5 Indirektwert abgependelt")
 
         # Erweiterter Golden Master: Hash, Ev-Richtungen, Split-Flux
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "db9b84ebd1127794d8358fe00ee418416bc2485e4aa7d45952f3ee680dc0769b")
+        self.assertEqual(hash_pts, "37e60116552acf22a6f5d95d0e94d50b90ce51e6e84c00726bc0525779bd5d04")
 
         # Legacy Split-Flux Gegenrechnung
         settings_sf = CalculationSettings(
@@ -292,7 +297,7 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Erweiterter Golden Master: Hash, Split-Flux
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "9119f77b18ac2c9533a84685af119ea2d124d9f8ed1bce27578c91fb4dee4e6f")
+        self.assertEqual(hash_pts, "a795e7795fb4dd8e4e05483108ff13d185ad9f4d047d2820638350fa6111c3cb")
 
         settings_sf = CalculationSettings(
             calc_height=0.75, grid_spacing=0.50, wall_zone_offset=0.50,
@@ -354,7 +359,7 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Erweiterter Golden Master: Hash, Richtungs-Ev, Statusprüfungen
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "9119f77b18ac2c9533a84685af119ea2d124d9f8ed1bce27578c91fb4dee4e6f")
+        self.assertEqual(hash_pts, "a795e7795fb4dd8e4e05483108ff13d185ad9f4d047d2820638350fa6111c3cb")
 
         dirs = res.ev_results["directions"]
         self.assertAlmostEqual(dirs["0_deg"]["em"], 145.82, delta=0.1)

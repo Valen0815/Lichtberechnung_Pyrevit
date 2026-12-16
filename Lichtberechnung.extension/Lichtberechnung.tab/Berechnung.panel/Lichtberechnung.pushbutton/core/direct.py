@@ -103,9 +103,8 @@ def calculate_direct_contribution(point, luminaire, normal=None, maintenance_fac
 
 # Teilquellen-Zerlegung im Nahfeld (je Teilquelle gilt wieder etwa r >= 5 x Teilquellenmaß)
 SUBSOURCE_FACTOR = 5.0
-# Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß (vorgesehen: 1.0). Vorerst 0.0 = aus (reine Punktquelle),
-# bis die Anpassung der eingefrorenen Werte in tests/test_golden_master.py freigegeben ist.
-SUBSOURCE_TRIGGER = 0.0
+# Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß; 0.0 = aus (reine Punktquelle).
+SUBSOURCE_TRIGGER = 1.0
 MAX_SUBSOURCES_LENGTH = 32
 MAX_SUBSOURCES_WIDTH = 8
 
