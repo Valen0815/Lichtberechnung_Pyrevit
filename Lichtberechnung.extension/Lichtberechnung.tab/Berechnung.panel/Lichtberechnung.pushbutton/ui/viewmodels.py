@@ -31,6 +31,7 @@ except Exception:
     _has_wpf = False
 
 
+from core.models import effective_light_point_z
 from core.status import (
     room_status, status_label, failed_checks, result_warnings, ugr_value, all_requirements_met,
     STATUS_DEACTIVATED, STATUS_MISSING_TYPE, STATUS_NOT_CALCULATED, STATUS_OUTDATED,
@@ -381,10 +382,11 @@ class LuminaireViewModel(System.Object):
 
     @property
     def HeightStr(self):
+        z = effective_light_point_z(self.luminaire)
         if self.room_geometry and getattr(self.room_geometry, "level_elevation", None) is not None:
-            rel_h = self.luminaire.z - self.room_geometry.level_elevation
+            rel_h = z - self.room_geometry.level_elevation
             return u"{:.2f} m".format(rel_h)
-        return u"{:.2f} m".format(self.luminaire.z)
+        return u"{:.2f} m".format(z)
 
     @property
     def InsertionHeightStr(self):
@@ -400,9 +402,12 @@ class LuminaireViewModel(System.Object):
         ins = getattr(self.luminaire, "insertion_z", None)
         if ins is None:
             return u"Lichtpunkt = Einfügepunkt der Familie"
-        d = ins - self.luminaire.z
+        z = effective_light_point_z(self.luminaire)
+        d = ins - z
         if abs(d) < 0.005:
             return u"Lichtpunkt = Einfügepunkt der Familie"
+        if abs(z - self.luminaire.z) > 0.0005:
+            return u"Lichtpunkt {:.3f} m unter dem Einfügepunkt (Anbauleuchte: Leuchtenhöhe laut LDT)".format(d)
         return u"Lichtpunkt {:.2f} m {} dem Einfügepunkt (Unter-/Oberkante der Leuchtengeometrie)".format(abs(d), u"unter" if d > 0 else u"über")
 
     @property

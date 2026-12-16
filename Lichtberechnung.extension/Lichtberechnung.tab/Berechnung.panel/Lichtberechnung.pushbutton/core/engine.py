@@ -7,7 +7,7 @@ Completely independent of Revit API. Target environment: CPython 3.12 (pyRevit C
 
 import copy
 import math
-from .models import CalculationResult, CalculationPoint, CalculationSettings
+from .models import CalculationResult, CalculationPoint, CalculationSettings, effective_light_point_z
 from .grid import generate_calculation_grid
 from .ldt_parser import LDTParser
 from .config import (DEFAULT_MF_ASSUMPTIONS, DEFAULT_EVALUATION_STANDARD,
@@ -52,7 +52,7 @@ def _localize_luminaires(luminaires, floor_z):
     local = []
     for lum in luminaires or []:
         c = copy.copy(lum)
-        c.z = float(lum.z) - floor_z
+        c.z = effective_light_point_z(lum) - floor_z
         local.append(c)
     return local
 

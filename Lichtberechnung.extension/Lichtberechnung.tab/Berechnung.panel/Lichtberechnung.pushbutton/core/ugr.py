@@ -29,7 +29,9 @@ Modellannahmen / Grenzen (werden im Ergebnis als Hinweise ausgegeben):
     - Hintergrundleuchtdichte aus der indirekten Vertikalbeleuchtungsstaerke am Auge (Radiosity).
       Untergrenze Lb >= LB_MIN, um Divisionen durch sehr kleine Werte zu vermeiden.
     - Streifwinkel: cos(gamma) wird auf COS_GAMMA_MIN begrenzt.
-    - Berechnet mit Wartungsfaktor (Betriebszustand), konsistent zu Em.
+    - Berechnet im Neuzustand (ohne Wartungsfaktor, UGR_INITIAL_STATE), wie das Tabellenverfahren nach
+      CIE 117/190 mit dem Bemessungslichtstrom; der Neuzustand ist der ungünstigere Fall. Mit Wartungsfaktor
+      läge der Wert um 8*log10(MF) niedriger (MF 0,80: -0,8; MF 0,70: -1,2).
     - Kein Ersatz fuer das Tabellenverfahren mit Standardbeobachterpositionen (4H/8H usw.).
 """
 
@@ -38,6 +40,9 @@ import math
 from .models import CalculationPoint
 from .radiosity import compute_radiosity_indirect_on_points
 from .config import ASR_REFERENCE_PLANES
+
+# UGR im Neuzustand (ohne Wartungsfaktor). False = Betriebszustand mit Wartungsfaktor wie Em.
+UGR_INITIAL_STATE = True
 
 LB_MIN = 10.0              # cd/m2, Untergrenze Hintergrundleuchtdichte
 COS_GAMMA_MIN = math.cos(math.radians(85.0))
@@ -243,6 +248,11 @@ def calculate_ugr(room_geometry, luminaires, settings, mf, patches, include_inte
         return out
 
     outer_poly = getattr(room_geometry, "outer_boundary", None)
+    # Neuzustand: Leuchtdichten ohne Wartungsfaktor; die Hintergrundleuchtdichte (aus Radiosity mit
+    # Wartungsfaktor) wird entsprechend auf den Neuwert zurückgerechnet.
+    initial = bool(UGR_INITIAL_STATE) and mf is not None and float(mf) > 0.0
+    lum_mf = 1.0 if initial else mf
+    lb_scale = (1.0 / float(mf)) if initial else 1.0
     worst = None
     for (px, py) in positions:
         for dir_name, (vx, vy) in VIEW_DIRECTIONS:
@@ -254,8 +264,8 @@ def calculate_ugr(room_geometry, luminaires, settings, mf, patches, include_inte
                 e_ind = compute_radiosity_indirect_on_points([eye_pt], patches, outer_poly)[0]
             else:
                 e_ind = (default_e_ind or 0.0) * 0.5
-            lb = e_ind / math.pi
-            ugr, used = ugr_at_observer((px, py, eye_z), (vx, vy), with_area, lb, mf=mf)
+            lb = e_ind * lb_scale / math.pi
+            ugr, used = ugr_at_observer((px, py, eye_z), (vx, vy), with_area, lb, mf=lum_mf)
             if worst is None or ugr > worst["ugr"]:
                 worst = {"ugr": ugr, "x": px, "y": py, "dir": dir_name, "lb": max(LB_MIN, lb)}
 
@@ -265,9 +275,11 @@ def calculate_ugr(room_geometry, luminaires, settings, mf, patches, include_inte
     out["position"] = (round(worst["x"], 2), round(worst["y"], 2))
     out["direction"] = worst["dir"]
     out["lb"] = round(worst["lb"], 1)
+    out["initial_state"] = initial
     if limit is not None:
         out["met"] = bool(out["max"] <= float(limit) + 1e-9)
     notes.append(u"Punktweise UGR-Berechnung nach CIE 117/190 (Einhorn-Positionsindex), Beobachterraster in "
                  u"Augenhöhe {:.2f} m, 4 Blickrichtungen, ungünstigster Wert; kein Tabellenverfahren mit "
-                 u"Standardbeobachtern.".format(eye_z))
+                 u"Standardbeobachtern; {}.".format(
+                     eye_z, u"im Neuzustand ohne Wartungsfaktor" if initial else u"mit Wartungsfaktor"))
     return out

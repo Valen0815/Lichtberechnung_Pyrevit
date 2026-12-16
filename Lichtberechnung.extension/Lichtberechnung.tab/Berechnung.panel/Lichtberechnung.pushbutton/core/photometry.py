@@ -28,7 +28,7 @@ class PhotometricData(object):
                  ityp=1, wattage=0.0, c_all=None, luminaire_number=u"",
                  luminous_height_c0=0.0, luminous_height_c90=0.0,
                  luminous_height_c180=0.0, luminous_height_c270=0.0,
-                 longitudinal_c_plane=90.0):
+                 longitudinal_c_plane=90.0, luminaire_height=0.0):
         """
         :param symmetry: 0=no symmetry, 1=rotational (axis), 2=plane C0-C180,
                          3=plane C90-C270, 4=quadrant C0-C90
@@ -43,6 +43,7 @@ class PhotometricData(object):
         :param luminous_length: luminous length in mm
         :param luminous_width: luminous width in mm
         :param luminous_height: luminous height in mm
+        :param luminaire_height: Höhe des Leuchtenkörpers in mm (LDT Zeile 15); Abstand Montagepunkt - Lichtpunkt
         :param ityp: luminaire type (1=point, 2=linear, 3=other)
         :param wattage: total electrical power in W
         :param c_all: full list of C-angles defined in header (e.g. 360 entries)
@@ -74,6 +75,7 @@ class PhotometricData(object):
         self.luminous_length = float(luminous_length)
         self.luminous_width = float(luminous_width)
         self.luminous_height = float(luminous_height)
+        self.luminaire_height = float(luminaire_height or 0.0)
         # Leuchtende Seitenhöhen je C-Ebene (LDT). Nur wenn keine einzige angegeben ist (z. B. IES mit
         # einer Gesamthöhe), gilt luminous_height für alle vier Seiten. Eine explizite 0 bleibt 0.
         if any([luminous_height_c0, luminous_height_c90, luminous_height_c180, luminous_height_c270]):

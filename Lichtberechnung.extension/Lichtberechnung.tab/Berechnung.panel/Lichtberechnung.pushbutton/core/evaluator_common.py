@@ -14,6 +14,13 @@ def evaluate_grid_compliance(result, profile):
     """
     if profile and hasattr(profile, "last_grid_info") and profile.last_grid_info:
         result.grid_info = dict(profile.last_grid_info)
+        cs = getattr(profile, "custom_spacing", None)
+        if cs is not None and cs > 0.0:
+            result.warnings.append(
+                u"Eigenes Raster ({:.2f} m) statt Normraster nach EN 12464-1:2021 5.4: Emin und U0 sind nicht direkt "
+                u"mit dem Normnachweis und anderen Programmen (z. B. DIALux) vergleichbar. Für den Nachweis das Raster "
+                u"auf automatisch stellen.".format(cs)
+            )
         if not profile.last_grid_info.get("delta_le_p", True):
             result.warnings.append(
                 u"Hinweis nach EN 12464-1:2021 5.4: Rasterabstand Delta ({:.2f} m) ist größer als maximale Schrittweite p ({:.2f} m) infolge Rundung ('nearest').".format(

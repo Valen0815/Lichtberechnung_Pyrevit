@@ -6,7 +6,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.models import compute_light_point_z, long_axis_from_extents
+from core.models import compute_light_point_z, long_axis_from_extents, effective_light_point_z, Luminaire
+from core.photometry import PhotometricData
 
 
 class TestLightPoint(unittest.TestCase):
@@ -31,6 +32,49 @@ class TestLightPoint(unittest.TestCase):
         self.assertEqual(compute_light_point_z(3.0, 0.0, 3.0, True), (3.0, "insertion"))
         # weit über dem Einfügepunkt
         self.assertEqual(compute_light_point_z(2.0, 2.8, 3.0, True), (2.0, "insertion"))
+
+
+def _lum(z, insertion, top, ldt_height_mm, down=True):
+    lum = Luminaire("L", "F", "T", 0.0, 0.0, z, emit_downwards=down,
+                    photometric_data=PhotometricData(luminaire_height=ldt_height_mm))
+    lum.insertion_z = insertion
+    lum.body_top_z = top
+    return lum
+
+
+class TestLdtLightPoint(unittest.TestCase):
+    def test_surface_mounted_uses_ldt_height(self):
+        # Familie 13 cm hoch (3,47-3,60), LDT-Leuchte 71 mm -> Lichtpunkt 3,529 wie DIALux
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.47, 3.60, 3.60, 71.0)), 3.529)
+
+    def test_recessed_keeps_geometry(self):
+        # Einbauleuchte: Gehäuse über dem Einfügepunkt (Deckenunterseite)
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.00, 3.00, 3.12, 90.0)), 3.00)
+
+    def test_pendant_keeps_geometry(self):
+        self.assertAlmostEqual(effective_light_point_z(_lum(2.63, 3.70, 3.70, 71.0)), 2.63)
+
+    def test_without_ldt_height_or_body(self):
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.47, 3.60, 3.60, 0.0)), 3.47)
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.47, 3.60, None, 71.0)), 3.47)
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.47, None, 3.60, 71.0)), 3.47)
+
+    def test_uplight_keeps_geometry(self):
+        self.assertAlmostEqual(effective_light_point_z(_lum(2.10, 2.10, 2.10, 71.0, down=False)), 2.10)
+
+    def test_ldt_parser_reads_luminaire_height(self):
+        from core.ldt_parser import LDTParser
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Demo")
+        files = []
+        for root, _dirs, names in os.walk(base):
+            files.extend(os.path.join(root, n) for n in names if n.lower().endswith(".ldt"))
+        if not files:
+            self.skipTest("keine Demo-LDT")
+        for f in files:
+            with open(f, "rb") as fh:
+                lines = fh.read().decode("latin-1").splitlines()
+            pd = LDTParser.parse_file(f)
+            self.assertAlmostEqual(pd.luminaire_height, float(lines[14].strip().replace(",", ".") or 0.0))
 
 
 class TestLongAxis(unittest.TestCase):

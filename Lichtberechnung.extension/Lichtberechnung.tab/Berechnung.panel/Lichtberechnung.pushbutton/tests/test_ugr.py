@@ -90,6 +90,25 @@ class TestUGR(unittest.TestCase):
         self.assertFalse(res["available"])
         self.assertTrue(res["notes"])
 
+    def test_initial_state_ignores_maintenance_factor(self):
+        import core.ugr as U
+        room = RoomGeometry("1", "Buero", "1", 30.0, 2.8, [(0, 0), (6, 0), (6, 5), (0, 5)])
+        lums = [Luminaire("L%d%d" % (i, j), "F", "T", x=1.5 + 3 * i, y=1.25 + 2.5 * j, z=2.8,
+                          photometric_data=self.photo, luminous_flux=self.photo.luminous_flux)
+                for i in range(2) for j in range(2)]
+        # Hintergrund aus indirekter Beleuchtungsstaerke mit Wartungsfaktor (wie Radiosity)
+        r1 = calculate_ugr(room, lums, CalculationSettings(), 1.0, [], True, "flux", 100.0)
+        r07 = calculate_ugr(room, lums, CalculationSettings(), 0.7, [], True, "flux", 70.0)
+        self.assertTrue(r07["initial_state"])
+        self.assertAlmostEqual(r07["max"], r1["max"], places=1)
+        old = U.UGR_INITIAL_STATE
+        try:
+            U.UGR_INITIAL_STATE = False
+            r07m = calculate_ugr(room, lums, CalculationSettings(), 0.7, [], True, "flux", 70.0)
+        finally:
+            U.UGR_INITIAL_STATE = old
+        self.assertAlmostEqual(r1["max"] - r07m["max"], -8.0 * math.log10(0.7), delta=0.11)
+
     def test_engine_integration_report_and_serialization(self):
         room = RoomGeometry("1", "Buero", "1", 30.0, 2.8, [(0, 0), (6, 0), (6, 5), (0, 5)])
         lums = [Luminaire("L%d%d" % (i, j), "F", "T", x=1.5 + 3 * i, y=1.25 + 2.5 * j, z=2.8,

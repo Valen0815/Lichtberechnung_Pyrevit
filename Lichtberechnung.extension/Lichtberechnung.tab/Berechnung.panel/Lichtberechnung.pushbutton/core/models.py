@@ -161,6 +161,12 @@ LIGHT_POINT_MAX_GEOMETRY_HEIGHT = 2.5   # m; höhere Rahmen (z. B. Lichtkegel-K�
 LIGHT_POINT_MAX_ABOVE_INSERTION = 0.5   # m
 LIGHT_POINT_MAX_BELOW_INSERTION = 2.5   # m
 
+# Lichtpunkt von Anbauleuchten aus der Leuchtenhöhe der LDT (wie DIALux: Montagehöhe - Leuchtenhöhe).
+USE_LDT_LIGHT_POINT = True
+LDT_LIGHT_POINT_TOP_TOLERANCE = 0.05    # m; Oberkante Körper am Einfügepunkt -> Anbau (nicht Einbau)
+LDT_LIGHT_POINT_PENDANT_MARGIN = 0.25   # m; Körper deutlich höher als die LDT-Leuchte -> abgehängt
+LDT_LIGHT_POINT_MAX_HEIGHT = 0.5        # m; plausible Leuchtenhöhe aus der LDT
+
 
 LONG_AXIS_MIN_RATIO = 1.3
 LONG_AXIS_MIN_EXTENT = 0.05
@@ -203,6 +209,31 @@ def compute_light_point_z(insertion_z, bbox_min_z, bbox_max_z, emit_downwards=Tr
     return cand, "geometry"
 
 
+def effective_light_point_z(lum):
+    """
+    Lichtpunkthöhe, mit der gerechnet wird. Bei Anbauleuchten (Körper hängt unter dem Einfügepunkt, nicht
+    abgehängt) gilt Einfügepunkt - Leuchtenhöhe laut LDT: Revit-Familien sind oft nur ungefähr modelliert,
+    die LDT beschreibt die gemessene Leuchte. Einbau-, Pendel- und nach oben strahlende Leuchten sowie
+    Leuchten ohne LDT-Höhe behalten den Lichtpunkt aus der Geometrie (lum.z).
+    """
+    z = float(lum.z)
+    if not USE_LDT_LIGHT_POINT or not getattr(lum, "emit_downwards", True):
+        return z
+    ins = getattr(lum, "insertion_z", None)
+    top = getattr(lum, "body_top_z", None)
+    pd = getattr(lum, "photometric_data", None)
+    if ins is None or top is None or pd is None or getattr(pd, "is_synthetic", False):
+        return z
+    h = float(getattr(pd, "luminaire_height", 0.0) or 0.0) / 1000.0
+    if h <= 0.005 or h > LDT_LIGHT_POINT_MAX_HEIGHT:
+        return z
+    if abs(top - ins) > LDT_LIGHT_POINT_TOP_TOLERANCE:
+        return z
+    if top - z > h + LDT_LIGHT_POINT_PENDANT_MARGIN:
+        return z
+    return top - h
+
+
 class Luminaire(object):
     """
     Represents an installed lighting fixture with position, orientation,
@@ -241,6 +272,8 @@ class Luminaire(object):
         self.suspension_distance = float(suspension_distance) if suspension_distance is not None else 0.0
         # Einfügepunkt der Revit-Familie (nur Anzeige); z ist der Lichtpunkt
         self.insertion_z = None
+        # Oberkante der Leuchtengeometrie (für den Lichtpunkt aus der LDT-Leuchtenhöhe)
+        self.body_top_z = None
 
 
     @property

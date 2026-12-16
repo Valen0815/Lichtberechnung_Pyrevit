@@ -12,6 +12,7 @@ import json
 import codecs
 import hashlib
 from core.logger import log_info
+from core.models import effective_light_point_z
 
 try:
     import System
@@ -167,7 +168,7 @@ FINGERPRINT_SETTINGS = (
     "room_type", "norm_table_row", "normative_profile", "work_posture", "compare_profiles",
     "target_em_wall", "target_em_ceiling", "target_em_cylindrical",
 )
-FINGERPRINT_VERSION = "2"
+FINGERPRINT_VERSION = "3"
 
 
 def _fp_value(v):
@@ -204,7 +205,7 @@ def compute_room_fingerprint(room_geometry, luminaires, settings=None):
             if getattr(lum, "is_disabled", False):
                 continue
             components.append(str(getattr(lum, "id", "")))
-            components.append("{:.3f},{:.3f},{:.3f}".format(lum.x, lum.y, lum.z))
+            components.append("{:.3f},{:.3f},{:.3f}".format(lum.x, lum.y, effective_light_point_z(lum)))
             components.append(u"{}".format(getattr(lum, "family_name", "")))
             components.append(u"{}".format(getattr(lum, "type_name", "")))
             components.append(_fp_value(getattr(lum, "luminous_flux", 0.0)))

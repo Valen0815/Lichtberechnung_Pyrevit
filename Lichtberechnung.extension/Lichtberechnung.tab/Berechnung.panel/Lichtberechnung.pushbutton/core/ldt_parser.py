@@ -301,6 +301,7 @@ class LDTParser(object):
                 is_cd_per_klm=(not is_absolute_cd),
                 dff=dff_clamped,
                 wattage=total_wattage,
+                luminaire_height=height,
                 luminous_length=luminous_length,
                 luminous_width=luminous_width,
                 luminous_height=luminous_height,

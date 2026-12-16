@@ -17,6 +17,11 @@ Er darf NICHT gelockert oder verändert werden.
 (core/direct.py, SUBSOURCE_TRIGGER = 1.0). Deckennahe Leuchten werden nicht mehr als
 Punktquelle gerechnet; dadurch sinken Decken- und Indirektwerte in Fall 2 und die
 Punkt-Hashes in Fall 2-4 ändern sich. Direktwerte auf der Nutzebene bleiben gleich.
+
+Änderung 2026-12 (vom Nutzer freigegeben, nach Abgleich mit DIALux evo): adaptives Nahfeld beim
+Indirektanteil (core/radiosity.py, USE_ADAPTIVE_NEAR_FIELD = True). Wand- und Deckenstücke nahe am
+Rechenpunkt werden fein integriert statt über 4 Stützpunkte; Indirekt-, Decken- und Wandwerte sowie
+die Punkt-Hashes in Fall 1-4 ändern sich um etwa 1-2 %. Direktwerte bleiben gleich.
 """
 
 import unittest
@@ -100,27 +105,27 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Nutzebene
         self.assertEqual(res.points_count, 54, "Raum A nearest muss genau 54 Nutzebenenpunkte haben")
-        self.assertAlmostEqual(res.em, 198.15, delta=0.1, msg="Em Nutzebene Raum A bündig")
+        self.assertAlmostEqual(res.em, 197.45, delta=0.1, msg="Em Nutzebene Raum A bündig")
         self.assertAlmostEqual(res.em_direct, 164.98, delta=0.1, msg="Em,dir Nutzebene Raum A bündig")
-        self.assertAlmostEqual(res.em_indirect, 33.17, delta=0.1, msg="Em,ind Nutzebene Raum A bündig")
-        self.assertAlmostEqual(res.emin, 155.89, delta=0.1, msg="Emin Nutzebene Raum A bündig")
-        self.assertAlmostEqual(res.emax, 225.47, delta=0.2, msg="Emax Nutzebene Raum A bündig")
+        self.assertAlmostEqual(res.em_indirect, 32.48, delta=0.1, msg="Em,ind Nutzebene Raum A bündig")
+        self.assertAlmostEqual(res.emin, 155.38, delta=0.1, msg="Emin Nutzebene Raum A bündig")
+        self.assertAlmostEqual(res.emax, 224.82, delta=0.2, msg="Emax Nutzebene Raum A bündig")
         self.assertAlmostEqual(res.u0, 0.787, delta=0.003, msg="U0 Nutzebene Raum A bündig")
 
         # Decke & Wände
         self.assertIn("ceiling", res.evaluation_areas)
         ceil_res = res.evaluation_areas["ceiling"]
         self.assertEqual(ceil_res.points_count, 54, "Raum A Deckenpunkte")
-        self.assertAlmostEqual(ceil_res.em, 38.96, delta=0.1, msg="Em Decke Raum A bündig")
-        self.assertAlmostEqual(ceil_res.u0, 0.959, delta=0.005, msg="U0 Decke Raum A bündig")
+        self.assertAlmostEqual(ceil_res.em, 38.01, delta=0.1, msg="Em Decke Raum A bündig")
+        self.assertAlmostEqual(ceil_res.u0, 0.953, delta=0.005, msg="U0 Decke Raum A bündig")
 
         self.assertIn("walls", res.evaluation_areas)
         wall_res = res.evaluation_areas["walls"]
         self.assertEqual(wall_res.points_count, 396, "Raum A Wandpunkte")
-        self.assertAlmostEqual(wall_res.em, 97.40, delta=0.2, msg="Em Wände Raum A bündig (Gesamt)")
+        self.assertAlmostEqual(wall_res.em, 96.58, delta=0.2, msg="Em Wände Raum A bündig (Gesamt)")
 
         # Zylindrische Beleuchtungsstärke
-        self.assertAlmostEqual(res.em_cylindrical, 81.81, delta=0.1, msg="Em,z Raum A")
+        self.assertAlmostEqual(res.em_cylindrical, 81.17, delta=0.1, msg="Em,z Raum A")
 
         # Unverteilter Aufwärtslichtstrom
         self.assertAlmostEqual(res.unassigned_upward_flux, 526.18, delta=0.5, msg="Unverteilter Aufwärtslichtstrom 4x OleveonF mit fm=0.80")
@@ -139,15 +144,15 @@ class TestGoldenMasterRegression(unittest.TestCase):
             CalculationPoint(6.1667, 4.1667, 0.75)   # P5 (Diagonale)
         ]
         p_inds = compute_radiosity_indirect_on_points(ref_points, res.radiosity_patches, poly_a)
-        self.assertAlmostEqual(p_inds[0], 30.67, delta=0.1, msg="P1 Indirektwert bündig")
-        self.assertAlmostEqual(p_inds[1], 35.28, delta=0.1, msg="P2 Indirektwert bündig")
-        self.assertAlmostEqual(p_inds[2], 31.72, delta=0.1, msg="P3 Indirektwert bündig")
-        self.assertAlmostEqual(p_inds[3], 32.99, delta=0.1, msg="P4 Indirektwert bündig")
-        self.assertAlmostEqual(p_inds[4], 35.28, delta=0.1, msg="P5 Indirektwert bündig")
+        self.assertAlmostEqual(p_inds[0], 30.51, delta=0.1, msg="P1 Indirektwert bündig")
+        self.assertAlmostEqual(p_inds[1], 34.18, delta=0.1, msg="P2 Indirektwert bündig")
+        self.assertAlmostEqual(p_inds[2], 31.37, delta=0.1, msg="P3 Indirektwert bündig")
+        self.assertAlmostEqual(p_inds[3], 32.47, delta=0.1, msg="P4 Indirektwert bündig")
+        self.assertAlmostEqual(p_inds[4], 34.18, delta=0.1, msg="P5 Indirektwert bündig")
 
         # Erweiterter Golden Master (Phase 2k Punkt 5): Hash, Ev-Richtungen, Split-Flux
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "9d9d9d5ea4fb55d3008398dd194dd0eb25b0245bcc7a15a198db23c9d36cdd85")
+        self.assertEqual(hash_pts, "569eda55ac0ae29f73b6d063f060f82a639bb66ff660672dffd08a1d4fec0cb8")
 
         # Legacy Split-Flux Gegenrechnung
         settings_sf = CalculationSettings(
@@ -190,22 +195,22 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Nutzebene
         self.assertEqual(res.points_count, 54)
-        self.assertAlmostEqual(res.em, 210.95, delta=0.1, msg="Em Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.em, 210.17, delta=0.1, msg="Em Nutzebene Raum A abgependelt")
         self.assertAlmostEqual(res.em_direct, 171.08, delta=0.1, msg="Em,dir Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.em_indirect, 39.87, delta=0.1, msg="Em,ind Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.emin, 153.77, delta=0.1, msg="Emin Nutzebene Raum A abgependelt")
-        self.assertAlmostEqual(res.emax, 247.98, delta=0.2, msg="Emax Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.em_indirect, 39.09, delta=0.1, msg="Em,ind Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.emin, 153.21, delta=0.1, msg="Emin Nutzebene Raum A abgependelt")
+        self.assertAlmostEqual(res.emax, 247.22, delta=0.2, msg="Emax Nutzebene Raum A abgependelt")
         self.assertAlmostEqual(res.u0, 0.729, delta=0.003, msg="U0 Nutzebene Raum A abgependelt")
 
         # Decke & Wände
         ceil_res = res.evaluation_areas["ceiling"]
         self.assertEqual(ceil_res.points_count, 54)
-        self.assertAlmostEqual(ceil_res.em, 59.80, delta=0.1, msg="Em Decke Raum A abgependelt")
-        self.assertAlmostEqual(ceil_res.u0, 0.687, delta=0.005, msg="U0 Decke Raum A abgependelt")
+        self.assertAlmostEqual(ceil_res.em, 58.84, delta=0.1, msg="Em Decke Raum A abgependelt")
+        self.assertAlmostEqual(ceil_res.u0, 0.676, delta=0.005, msg="U0 Decke Raum A abgependelt")
 
         wall_res = res.evaluation_areas["walls"]
         self.assertEqual(wall_res.points_count, 396)
-        self.assertAlmostEqual(wall_res.em, 100.81, delta=0.2, msg="Em Wände Raum A abgependelt (Gesamt)")
+        self.assertAlmostEqual(wall_res.em, 99.90, delta=0.2, msg="Em Wände Raum A abgependelt (Gesamt)")
 
         # Unverteilter Aufwärtslichtstrom muss 0 sein
         self.assertAlmostEqual(res.unassigned_upward_flux, 0.0, delta=0.01)
@@ -223,15 +228,15 @@ class TestGoldenMasterRegression(unittest.TestCase):
             CalculationPoint(6.1667, 4.1667, 0.75)
         ]
         p_inds = compute_radiosity_indirect_on_points(ref_points, res.radiosity_patches, poly_a)
-        self.assertAlmostEqual(p_inds[0], 37.75, delta=0.1, msg="P1 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[1], 40.84, delta=0.1, msg="P2 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[2], 37.86, delta=0.1, msg="P3 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[3], 39.08, delta=0.1, msg="P4 Indirektwert abgependelt")
-        self.assertAlmostEqual(p_inds[4], 40.84, delta=0.1, msg="P5 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[0], 37.55, delta=0.1, msg="P1 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[1], 39.64, delta=0.1, msg="P2 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[2], 37.50, delta=0.1, msg="P3 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[3], 38.53, delta=0.1, msg="P4 Indirektwert abgependelt")
+        self.assertAlmostEqual(p_inds[4], 39.64, delta=0.1, msg="P5 Indirektwert abgependelt")
 
         # Erweiterter Golden Master: Hash, Ev-Richtungen, Split-Flux
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "37e60116552acf22a6f5d95d0e94d50b90ce51e6e84c00726bc0525779bd5d04")
+        self.assertEqual(hash_pts, "71ca1c526532a5934b82d6a9de4285d410600c553fc861c1b21b227c9b1dc761")
 
         # Legacy Split-Flux Gegenrechnung
         settings_sf = CalculationSettings(
@@ -276,28 +281,28 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Nutzebene
         self.assertEqual(res.points_count, 38, "Raum B nearest Nutzebenenpunkte mit w=0.50 m")
-        self.assertAlmostEqual(res.em, 337.13, delta=0.1, msg="Em Nutzebene Raum B EN")
+        self.assertAlmostEqual(res.em, 335.70, delta=0.1, msg="Em Nutzebene Raum B EN")
         self.assertAlmostEqual(res.em_direct, 281.28, delta=0.1, msg="Em,dir Nutzebene Raum B EN")
-        self.assertAlmostEqual(res.em_indirect, 55.85, delta=0.1, msg="Em,ind Nutzebene Raum B EN")
-        self.assertAlmostEqual(res.emin, 213.50, delta=0.1, msg="Emin Nutzebene Raum B EN")
+        self.assertAlmostEqual(res.em_indirect, 54.42, delta=0.1, msg="Em,ind Nutzebene Raum B EN")
+        self.assertAlmostEqual(res.emin, 210.79, delta=0.1, msg="Emin Nutzebene Raum B EN")
         self.assertAlmostEqual(res.emax, 470.43, delta=0.2, msg="Emax Nutzebene Raum B EN")
-        self.assertAlmostEqual(res.u0, 0.633, delta=0.003, msg="U0 Nutzebene Raum B EN")
+        self.assertAlmostEqual(res.u0, 0.628, delta=0.003, msg="U0 Nutzebene Raum B EN")
 
         # Decke & Wände
         ceil_res = res.evaluation_areas["ceiling"]
         self.assertEqual(ceil_res.points_count, 38)
-        self.assertAlmostEqual(ceil_res.em, 63.75, delta=0.1, msg="Em Decke Raum B EN")
+        self.assertAlmostEqual(ceil_res.em, 63.02, delta=0.1, msg="Em Decke Raum B EN")
 
         wall_res = res.evaluation_areas["walls"]
         self.assertEqual(wall_res.points_count, 396)
-        self.assertAlmostEqual(wall_res.em, 160.58, delta=0.2, msg="Em Wände Raum B EN")
+        self.assertAlmostEqual(wall_res.em, 159.23, delta=0.2, msg="Em Wände Raum B EN")
 
         # Zylindrische Beleuchtungsstärke
-        self.assertAlmostEqual(res.em_cylindrical, 140.35, delta=0.1, msg="Em,z Raum B EN")
+        self.assertAlmostEqual(res.em_cylindrical, 139.31, delta=0.1, msg="Em,z Raum B EN")
 
         # Erweiterter Golden Master: Hash, Split-Flux
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "a795e7795fb4dd8e4e05483108ff13d185ad9f4d047d2820638350fa6111c3cb")
+        self.assertEqual(hash_pts, "20c2fff9d7c5cf2382456535628d3e71a0c030fa29ae57823661fc9686627012")
 
         settings_sf = CalculationSettings(
             calc_height=0.75, grid_spacing=0.50, wall_zone_offset=0.50,
@@ -341,31 +346,31 @@ class TestGoldenMasterRegression(unittest.TestCase):
         # Arbeitsbereich
         task_area = res.evaluation_areas["task"]
         self.assertEqual(task_area.points_count, 38)
-        self.assertAlmostEqual(task_area.em, 337.13, delta=0.1)
-        self.assertAlmostEqual(task_area.u0, 0.633, delta=0.003)
+        self.assertAlmostEqual(task_area.em, 335.70, delta=0.1)
+        self.assertAlmostEqual(task_area.u0, 0.628, delta=0.003)
 
         # Raumbezogene Beleuchtung gesamte Grundfläche (w = 0.0 m)
         self.assertIn("surrounding_room", res.evaluation_areas)
         sr_area = res.evaluation_areas["surrounding_room"]
         self.assertEqual(sr_area.points_count, 54, "Raum B gesamte Grundfläche w=0.0 m muss genau 54 Punkte haben")
-        self.assertAlmostEqual(sr_area.em, 280.57, delta=0.1, msg="Em gesamte Grundfläche Raum B ASR")
-        self.assertAlmostEqual(sr_area.emin, 98.92, delta=0.1, msg="Emin gesamte Grundfläche Raum B ASR")
+        self.assertAlmostEqual(sr_area.em, 279.45, delta=0.1, msg="Em gesamte Grundfläche Raum B ASR")
+        self.assertAlmostEqual(sr_area.emin, 98.56, delta=0.1, msg="Emin gesamte Grundfläche Raum B ASR")
         self.assertAlmostEqual(sr_area.emax, 462.41, delta=0.1, msg="Emax gesamte Grundfläche Raum B ASR")
         self.assertAlmostEqual(sr_area.u0, 0.353, delta=0.003, msg="U0 gesamte Grundfläche Raum B ASR")
 
         # Ev Ergebnisse
         self.assertIsNotNone(res.ev_results)
-        self.assertAlmostEqual(res.ev_results["ev_mean"], 140.35, delta=0.1, msg="Ev 4-Richtungen Mittelwert Raum B ASR")
+        self.assertAlmostEqual(res.ev_results["ev_mean"], 139.31, delta=0.1, msg="Ev 4-Richtungen Mittelwert Raum B ASR")
 
         # Erweiterter Golden Master: Hash, Richtungs-Ev, Statusprüfungen
         hash_pts = compute_point_field_hash(res.points)
-        self.assertEqual(hash_pts, "a795e7795fb4dd8e4e05483108ff13d185ad9f4d047d2820638350fa6111c3cb")
+        self.assertEqual(hash_pts, "20c2fff9d7c5cf2382456535628d3e71a0c030fa29ae57823661fc9686627012")
 
         dirs = res.ev_results["directions"]
-        self.assertAlmostEqual(dirs["0_deg"]["em"], 145.82, delta=0.1)
-        self.assertAlmostEqual(dirs["90_deg"]["em"], 142.85, delta=0.1)
-        self.assertAlmostEqual(dirs["180_deg"]["em"], 138.34, delta=0.1)
-        self.assertAlmostEqual(dirs["270_deg"]["em"], 134.37, delta=0.1)
+        self.assertAlmostEqual(dirs["0_deg"]["em"], 143.97, delta=0.1)
+        self.assertAlmostEqual(dirs["90_deg"]["em"], 142.71, delta=0.1)
+        self.assertAlmostEqual(dirs["180_deg"]["em"], 136.36, delta=0.1)
+        self.assertAlmostEqual(dirs["270_deg"]["em"], 134.21, delta=0.1)
 
         # Normative Statusliste
         self.assertFalse(task_area.is_compliant)  # 337 lx < 500 lx

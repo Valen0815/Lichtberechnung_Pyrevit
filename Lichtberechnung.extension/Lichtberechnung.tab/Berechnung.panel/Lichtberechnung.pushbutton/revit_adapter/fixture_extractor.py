@@ -473,6 +473,7 @@ class FixtureExtractor(object):
 
         # Lichtpunkt: Unter- bzw. Oberkante der Leuchtengeometrie (unabhängig vom Einfügepunkt der Familie)
         insertion_z = z_m
+        body_top = None
         if cls.USE_GEOMETRY_LIGHT_POINT:
             bmin = bmax = None
             try:
@@ -489,6 +490,7 @@ class FixtureExtractor(object):
             except Exception:
                 bmin = bmax = None
             z_m, _src = compute_light_point_z(insertion_z, bmin, bmax, emit_downwards)
+            body_top = bmax if _src == "geometry" else None
 
         lum = Luminaire(
             luminaire_id=elem_id,
@@ -506,6 +508,7 @@ class FixtureExtractor(object):
             family_long_axis=long_axis
         )
         lum.insertion_z = insertion_z
+        lum.body_top_z = body_top if cls.USE_GEOMETRY_LIGHT_POINT else None
         return lum
 
     @classmethod

@@ -640,7 +640,7 @@ def solve_radiosity_system(F, e_dir_vec, rho_vec, method="auto"):
 # Indirektanteil an wandnahen Punkten deutlich unterschätzt (Ecke ca. -35 %).
 NEAR_FIELD_FACTOR = 3.0
 NEAR_FIELD_MAX_DIV = 16
-USE_ADAPTIVE_NEAR_FIELD = False   # vorgesehen: True, nach Freigabe der Golden-Master-Werte
+USE_ADAPTIVE_NEAR_FIELD = True   # vorgesehen: True, nach Freigabe der Golden-Master-Werte
 
 
 def _patch_form_factor_fine(px, py, pz, pn, patch, n):
