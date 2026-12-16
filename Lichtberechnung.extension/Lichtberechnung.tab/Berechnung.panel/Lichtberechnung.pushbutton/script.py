@@ -1052,6 +1052,10 @@ class LichtberechnungWindow(forms.WPFWindow):
         if path and photo:
             lum.photometric_data = photo
             lum.photometric_file = path
+            # Lichtstrom kommt aus der LDT; ein Revit-Parameter skaliert sie nicht.
+            # Nur ein eigener Wert unter Leuchtentypen (Leuchtenlichtstrom) ersetzt ihn.
+            if typ not in self.type_flux_mapping and u"{} : {}".format(fam, typ) not in self.type_flux_mapping:
+                lum.luminous_flux = None
             return
 
         # 5. Fallback: synthetic downlight (Ergebnis "nicht nachweisfähig")

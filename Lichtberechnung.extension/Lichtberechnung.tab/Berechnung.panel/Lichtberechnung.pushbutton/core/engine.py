@@ -190,21 +190,43 @@ class LightingEngine(object):
                 diag_warnings.append(warn_msg)
 
         def _warn_collector(msg):
+            # Nahfeld-Hinweise je Punkt werden unten zu einer Meldung je Raum zusammengefasst
+            if msg.startswith(u"Nahfeld-Warnung"):
+                return
             if msg not in diag_warnings:
                 diag_warnings.append(msg)
 
+        near_points = 0
+        near_min_r = None
+        near_lums = set()
         for idx, pt in enumerate(points):
             pt_normal = getattr(pt, "normal", (0.0, 0.0, 1.0))
+            pt_near = False
             for lum in active_luminaires:
                 contrib = calculate_direct_contribution(
                     pt, lum, normal=pt_normal, maintenance_factor=mf, warn_callback=_warn_collector
                 )
                 if contrib > 0.0:
                     pt.add_contribution(lum.id, contrib)
+                    valid, _ratio = lum.check_point_source_validity(pt)
+                    if not valid:
+                        pt_near = True
+                        near_lums.add(lum.id)
+                        r_near = math.sqrt((pt.x - lum.x) ** 2 + (pt.y - lum.y) ** 2 + (pt.z - lum.z) ** 2)
+                        if near_min_r is None or r_near < near_min_r:
+                            near_min_r = r_near
+            if pt_near:
+                near_points += 1
 
             if progress_callback and (idx % max(1, num_points // 10) == 0 or idx == num_points - 1):
                 pct = 30 + int(60.0 * (idx + 1) / float(num_points))
                 progress_callback(pct, u"Berechne Punkt {} von {}...".format(idx + 1, num_points))
+
+        if near_points > 0:
+            diag_warnings.append(
+                u"Hinweis (Näherung): An {} von {} Rasterpunkten ist der Abstand zu einer Leuchte kleiner als das 5-fache "
+                u"ihrer größten leuchtenden Abmessung ({} Leuchte(n), kleinster Abstand {:.2f} m). "
+                u"Die Punktquellen-Näherung ist dort ungenauer.".format(near_points, num_points, len(near_lums), near_min_r))
 
         # 3b. Calculate diffuse indirect illuminance from room interreflections
         include_inter = getattr(settings, "include_interreflections", True)

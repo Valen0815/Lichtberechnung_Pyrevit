@@ -167,13 +167,15 @@ class TestLDTParser(unittest.TestCase):
         self.assertAlmostEqual(abwaertsanteil, 93.43, delta=0.05,
                                msg="Abwärtsanteil ({:.2f} %) muss 93.43 % +/- 0.05 Prozentpunkten entsprechen".format(abwaertsanteil))
 
-        # c) Intensitäten als Regressionswerte (cd/klm, target_flux=1000.0)
-        self.assertAlmostEqual(photo.get_intensity(0.0, 0.0, target_flux=1000.0), 354.48, places=2)
-        self.assertAlmostEqual(photo.get_intensity(0.0, 30.0, target_flux=1000.0), 350.64, places=2)
-        self.assertAlmostEqual(photo.get_intensity(0.0, 90.0, target_flux=1000.0), 119.95, places=2)
-        self.assertAlmostEqual(photo.get_intensity(90.0, 30.0, target_flux=1000.0), 295.24, places=2)
-        self.assertAlmostEqual(photo.get_intensity(90.0, 60.0, target_flux=1000.0), 141.53, places=2)
-        self.assertAlmostEqual(photo.get_intensity(90.0, 90.0, target_flux=1000.0), 2.67, places=2)
+        # c) Intensitäten als Regressionswerte (cd/klm): target_flux ist der Leuchtenlichtstrom,
+        #    1000 lm Lampenlichtstrom entsprechen 1000 lm x LOR
+        klm = 1000.0 * photo.lorl / 100.0
+        self.assertAlmostEqual(photo.get_intensity(0.0, 0.0, target_flux=klm), 354.48, places=2)
+        self.assertAlmostEqual(photo.get_intensity(0.0, 30.0, target_flux=klm), 350.64, places=2)
+        self.assertAlmostEqual(photo.get_intensity(0.0, 90.0, target_flux=klm), 119.95, places=2)
+        self.assertAlmostEqual(photo.get_intensity(90.0, 30.0, target_flux=klm), 295.24, places=2)
+        self.assertAlmostEqual(photo.get_intensity(90.0, 60.0, target_flux=klm), 141.53, places=2)
+        self.assertAlmostEqual(photo.get_intensity(90.0, 90.0, target_flux=klm), 2.67, places=2)
 
         # d) Leuchtende Maße & Höhen (Zeilen 16-17: Länge/Breite, Zeilen 18-21: vier Höhen)
         self.assertAlmostEqual(photo.luminous_length, 1255.0, places=1)

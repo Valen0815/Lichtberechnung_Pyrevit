@@ -185,7 +185,13 @@ class PhotometricData(object):
             raw_intensity = r1 + c_t * (r2 - r1)
 
         # Convert raw intensity to Candela (cd)
-        flux = float(target_flux) if target_flux is not None and target_flux > 0 else self.luminous_flux
+        # Ein vorgegebener Lichtstrom ist der Leuchtenlichtstrom (Datenblattwert);
+        # die cd/klm-Werte beziehen sich auf den Lampenlichtstrom = Leuchtenlichtstrom / LOR.
+        if target_flux is not None and target_flux > 0:
+            lor = (self.lorl or 100.0) / 100.0
+            flux = float(target_flux) / lor if lor > 0 else float(target_flux)
+        else:
+            flux = self.luminous_flux
         if self.is_cd_per_klm:
             candela = raw_intensity * self.conversion_factor * (flux / 1000.0)
         else:
