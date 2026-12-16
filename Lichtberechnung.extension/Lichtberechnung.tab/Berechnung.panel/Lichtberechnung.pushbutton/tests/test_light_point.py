@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.models import compute_light_point_z
+from core.models import compute_light_point_z, long_axis_from_extents
 
 
 class TestLightPoint(unittest.TestCase):
@@ -31,6 +31,22 @@ class TestLightPoint(unittest.TestCase):
         self.assertEqual(compute_light_point_z(3.0, 0.0, 3.0, True), (3.0, "insertion"))
         # weit über dem Einfügepunkt
         self.assertEqual(compute_light_point_z(2.0, 2.8, 3.0, True), (2.0, "insertion"))
+
+
+class TestLongAxis(unittest.TestCase):
+    def test_batten_along_x(self):
+        self.assertEqual(long_axis_from_extents(1.54, 0.068), "X")
+
+    def test_batten_along_y(self):
+        self.assertEqual(long_axis_from_extents(0.068, 1.54), "Y")
+
+    def test_square_panel_has_no_axis(self):
+        self.assertIsNone(long_axis_from_extents(0.62, 0.62))
+        self.assertIsNone(long_axis_from_extents(0.6, 0.7))
+
+    def test_missing_geometry(self):
+        self.assertIsNone(long_axis_from_extents(0.0, 0.0))
+        self.assertIsNone(long_axis_from_extents(None, 1.0))
 
 
 if __name__ == "__main__":

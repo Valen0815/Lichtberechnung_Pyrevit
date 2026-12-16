@@ -330,7 +330,7 @@ SINGLE_ROOM_HTML_TEMPLATE = u"""<!DOCTYPE html>
             <li><strong>Berechnungsraster (Abschnitt 5.4):</strong> d = {grid_d:.2f} m, maximale Schrittweite p = 0.2 &middot; 5<sup>log10(d)</sup> (max. {grid_p:.2f} m), Randband w = {grid_w:.2f} m ({wall_method}), Rundung: {grid_rounding}.</li>
             <li><strong>Gleichmäßigkeit U0:</strong> Richtwert U0 &ge; {target_u0:.2f} nach {norm_std} ({u0_status_text}).</li>
             <li><strong>Nicht im 2D/3D-Punktmodell bewertete Normkriterien:</strong> Psychologische Blendung (UGR-Blendungsindex), Farbwiedergabe (Ra / CRI), Farbtemperatur (CCT) sowie zylindrische Beleuchtungsstärke sind gesondert aus den Leuchtendatenblättern bzw. der Detailplanung nachzuweisen.</li>
-            <li><strong>Modellannahmen:</strong> Leuchten werden als punktförmige Lichtquellen bezogen auf ihren photometrischen Schwerpunkt modelliert. Verschattungen durch Mobiliar, Einbauten oder Personen sind unberücksichtigt.</li>
+            <li><strong>Modellannahmen:</strong> Leuchten werden als punktförmige Lichtquellen bezogen auf ihren photometrischen Schwerpunkt modelliert, im Nahfeld (Abstand kleiner als die leuchtende Länge) als Teilquellen über die leuchtende Fläche verteilt. Die UGR-Bewertung berücksichtigt die leuchtenden Seitenflächen nach LDT. Verschattungen durch Mobiliar, Einbauten oder Personen sind unberücksichtigt.</li>
         </ul>
     </div>
 </div>

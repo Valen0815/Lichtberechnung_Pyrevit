@@ -74,10 +74,16 @@ class PhotometricData(object):
         self.luminous_length = float(luminous_length)
         self.luminous_width = float(luminous_width)
         self.luminous_height = float(luminous_height)
-        self.luminous_height_c0 = float(luminous_height_c0 if luminous_height_c0 else luminous_height)
-        self.luminous_height_c90 = float(luminous_height_c90 if luminous_height_c90 else luminous_height)
-        self.luminous_height_c180 = float(luminous_height_c180 if luminous_height_c180 else luminous_height)
-        self.luminous_height_c270 = float(luminous_height_c270 if luminous_height_c270 else luminous_height)
+        # Leuchtende Seitenhöhen je C-Ebene (LDT). Nur wenn keine einzige angegeben ist (z. B. IES mit
+        # einer Gesamthöhe), gilt luminous_height für alle vier Seiten. Eine explizite 0 bleibt 0.
+        if any([luminous_height_c0, luminous_height_c90, luminous_height_c180, luminous_height_c270]):
+            self.luminous_height_c0 = float(luminous_height_c0 or 0.0)
+            self.luminous_height_c90 = float(luminous_height_c90 or 0.0)
+            self.luminous_height_c180 = float(luminous_height_c180 or 0.0)
+            self.luminous_height_c270 = float(luminous_height_c270 or 0.0)
+        else:
+            self.luminous_height_c0 = self.luminous_height_c90 = float(luminous_height or 0.0)
+            self.luminous_height_c180 = self.luminous_height_c270 = float(luminous_height or 0.0)
         self.longitudinal_c_plane = float(longitudinal_c_plane)
         self.max_gamma = self.gamma_angles[-1] if self.gamma_angles else 90.0
         self.cos_max_gamma = math.cos(math.radians(min(90.0, self.max_gamma))) if self.max_gamma < 90.0 else 0.0

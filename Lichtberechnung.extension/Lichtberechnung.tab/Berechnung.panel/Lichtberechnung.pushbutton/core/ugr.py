@@ -20,8 +20,9 @@ Methode (punktweise, nicht Tabellenverfahren):
 
 Modellannahmen / Grenzen (werden im Ergebnis als Hinweise ausgegeben):
     - Leuchtende Flaeche = Rechteck bzw. Kreis aus den LDT-Kopfdaten (Laenge/Breite in mm),
-      waagerecht liegend (Einbau-/Anbauleuchten). Seitenflaechen (Pendel-/Wannenleuchten) bleiben
-      unberuecksichtigt. Fehlen die Flaechenangaben, wird die Leuchte nicht bewertet.
+      waagerecht liegend, plus leuchtende Seitenflaechen aus den Hoehen je C-Ebene (C0/C90/C180/C270).
+      Projizierte Flaeche A_p = A_unten * cos(gamma) + Seitenflaechen * sin(gamma) * Richtungsanteil.
+      Fehlen die Flaechenangaben, wird die Leuchte nicht bewertet.
     - Blickrichtung waagerecht; Beobachter auf einem Raster in Augenhoehe, 4 Blickrichtungen
       (+X, +Y, -X, -Y). Massgebend ist der ungünstigste Wert.
     - Nur Leuchten vor dem Beobachter (s <= 90 Grad) werden einbezogen.
@@ -71,6 +72,38 @@ def luminous_area_m2(photometric_data):
     if width <= 0.0:
         return math.pi * (length / 2.0) ** 2   # Breite 0 => kreisfoermig, Laenge = Durchmesser
     return length * width
+
+
+def projected_luminous_area(photometric_data, c_deg, cos_g):
+    """
+    Projizierte leuchtende Flaeche [m2] in Richtung (C, gamma) im Leuchtenkoordinatensystem.
+    Unterseite (Laenge entlang C90-C270, Breite entlang C0-C180) mal cos(gamma) plus die leuchtenden
+    Seitenflaechen nach den LDT-Hoehen je C-Ebene mal sin(gamma) und ihrem Anteil in Blickrichtung.
+    """
+    pd = photometric_data
+    area = luminous_area_m2(pd)
+    if area <= 0.0:
+        return 0.0
+    cos_g = max(-1.0, min(1.0, float(cos_g)))
+    sin_g = math.sqrt(max(0.0, 1.0 - cos_g * cos_g))
+    a_p = area * max(cos_g, COS_GAMMA_MIN)
+    length = float(getattr(pd, "luminous_length", 0.0) or 0.0) / 1000.0
+    width = float(getattr(pd, "luminous_width", 0.0) or 0.0) / 1000.0
+    h0 = float(getattr(pd, "luminous_height_c0", 0.0) or 0.0) / 1000.0
+    h90 = float(getattr(pd, "luminous_height_c90", 0.0) or 0.0) / 1000.0
+    h180 = float(getattr(pd, "luminous_height_c180", 0.0) or 0.0) / 1000.0
+    h270 = float(getattr(pd, "luminous_height_c270", 0.0) or 0.0) / 1000.0
+    if sin_g <= 0.0 or (h0 + h90 + h180 + h270) <= 0.0:
+        return a_p
+    if width <= 0.0:
+        # runde Leuchte: Zylindermantel, projiziert Durchmesser x Hoehe
+        return a_p + length * max(h0, h90, h180, h270) * sin_g
+    c = math.radians(float(c_deg))
+    cc = math.cos(c)
+    sc = math.sin(c)
+    side = (length * h0 * max(0.0, cc) + length * h180 * max(0.0, -cc)
+            + width * h90 * max(0.0, sc) + width * h270 * max(0.0, -sc))
+    return a_p + side * sin_g
 
 
 def _local_angles(luminaire, dx, dy, dz):
@@ -134,7 +167,7 @@ def ugr_at_observer(eye, view_xy, luminaires, lb, mf=1.0):
         intensity = pd.get_intensity(c_deg, gamma, target_flux=lum.luminous_flux) * mf
         if intensity <= 0.0:
             continue
-        a_p = area * max(cos_g, COS_GAMMA_MIN)
+        a_p = projected_luminous_area(pd, c_deg, cos_g)
         l_lum = intensity / a_p
         omega = a_p / (r * r)
         p = guth_position_index(sigma, tau)

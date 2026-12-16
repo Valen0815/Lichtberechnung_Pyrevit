@@ -569,11 +569,16 @@ class TestRevitAdapter(unittest.TestCase):
         self.assertEqual(lum_rot45.family_long_axis, "Y")
         self.assertAlmostEqual(lum_rot45.rotation, 45.0, places=4)
         rot_mat_rot45 = lum_rot45.get_rotation_matrix()
-        # Matches Revit transform exactly without blanket offset
+        # Spalten = lokale Achsen: u_x = BasisX (cos, sin), u_y = BasisY (-sin, cos)
         self.assertAlmostEqual(rot_mat_rot45[0][0], cos45, places=4)
-        self.assertAlmostEqual(rot_mat_rot45[0][1], sin45, places=4)
-        self.assertAlmostEqual(rot_mat_rot45[1][0], -sin45, places=4)
+        self.assertAlmostEqual(rot_mat_rot45[1][0], sin45, places=4)
+        self.assertAlmostEqual(rot_mat_rot45[0][1], -sin45, places=4)
         self.assertAlmostEqual(rot_mat_rot45[1][1], cos45, places=4)
+        # gleiche Matrix wie eine Leuchte mit rotation = 45° ohne Revit-Transformation
+        ref45 = Luminaire("R", "F", "T", 0.0, 0.0, 2.8, rotation=45.0).get_rotation_matrix()
+        for i in range(3):
+            for j in range(3):
+                self.assertAlmostEqual(rot_mat_rot45[i][j], ref45[i][j], places=4)
 
     def test_family_long_axis_x_unrotated_and_rotated(self):
         """
@@ -592,12 +597,12 @@ class TestRevitAdapter(unittest.TestCase):
         # Unrotated in Revit rotated by -90° (270°) to map BasisX to u_y
         self.assertAlmostEqual(lum_unrot.rotation, 270.0, places=4)
         rot_mat = lum_unrot.get_rotation_matrix()
-        # Local u_y is BasisX = (1, 0, 0)
-        self.assertAlmostEqual(rot_mat[1][0], 1.0, places=4)
+        # Local u_y (Spalte 1) is BasisX = (1, 0, 0)
+        self.assertAlmostEqual(rot_mat[0][1], 1.0, places=4)
         self.assertAlmostEqual(rot_mat[1][1], 0.0, places=4)
-        # Local u_x is -BasisY = (0, -1, 0)
+        # Local u_x (Spalte 0) is -BasisY = (0, -1, 0)
         self.assertAlmostEqual(rot_mat[0][0], 0.0, places=4)
-        self.assertAlmostEqual(rot_mat[0][1], -1.0, places=4)
+        self.assertAlmostEqual(rot_mat[1][0], -1.0, places=4)
 
         # 2. Rotated by 30° in Revit
         rad30 = math.radians(30.0)
@@ -611,8 +616,8 @@ class TestRevitAdapter(unittest.TestCase):
         self.assertEqual(lum_rot30.family_long_axis, "X")
         self.assertAlmostEqual(lum_rot30.rotation, (30.0 - 90.0) % 360.0, places=4)  # 300°
         rot_mat30 = lum_rot30.get_rotation_matrix()
-        # Local u_y is BasisX (at 30°)
-        self.assertAlmostEqual(rot_mat30[1][0], cos30, places=4)
+        # Local u_y (Spalte 1) is BasisX (at 30°)
+        self.assertAlmostEqual(rot_mat30[0][1], cos30, places=4)
         self.assertAlmostEqual(rot_mat30[1][1], sin30, places=4)
 
     def test_unknown_family_long_axis_warning(self):

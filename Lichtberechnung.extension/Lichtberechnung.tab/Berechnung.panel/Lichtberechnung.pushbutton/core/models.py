@@ -162,6 +162,30 @@ LIGHT_POINT_MAX_ABOVE_INSERTION = 0.5   # m
 LIGHT_POINT_MAX_BELOW_INSERTION = 2.5   # m
 
 
+LONG_AXIS_MIN_RATIO = 1.3
+LONG_AXIS_MIN_EXTENT = 0.05
+
+
+def long_axis_from_extents(extent_x, extent_y, min_ratio=LONG_AXIS_MIN_RATIO):
+    """
+    Längsachse einer Leuchtenfamilie aus der Ausdehnung ihrer Geometrie in Familienkoordinaten (m).
+    'X' oder 'Y', wenn eine Richtung deutlich länger ist (Verhältnis >= min_ratio), sonst None
+    (quadratische/runde Leuchten oder keine verwertbare Geometrie).
+    """
+    try:
+        ex = abs(float(extent_x))
+        ey = abs(float(extent_y))
+    except (TypeError, ValueError):
+        return None
+    if max(ex, ey) < LONG_AXIS_MIN_EXTENT:
+        return None
+    if ex >= min_ratio * ey:
+        return "X"
+    if ey >= min_ratio * ex:
+        return "Y"
+    return None
+
+
 def compute_light_point_z(insertion_z, bbox_min_z, bbox_max_z, emit_downwards=True):
     """
     Lichtpunkthöhe (Mitte der leuchtenden Fläche): bei nach unten strahlenden Leuchten die Unterkante

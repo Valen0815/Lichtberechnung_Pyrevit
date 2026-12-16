@@ -8,7 +8,7 @@ Transforms coordinates from Revit feet to SI meters.
 
 import math
 import re
-from core.models import Luminaire, compute_light_point_z
+from core.models import Luminaire, compute_light_point_z, long_axis_from_extents
 from core.logger import log_warning, log_info
 from core.config import (
     FEET_TO_METERS, Z_FLOOR_TOLERANCE_LOWER, Z_CEILING_TOLERANCE_UPPER,
@@ -40,6 +40,8 @@ PHOTOMETRIC_PARAM_NAMES = [
 class FixtureExtractor(object):
     # Lichtpunkt aus der Unterkante der Leuchtengeometrie statt aus dem Einfügepunkt (settings: light_point_from_geometry)
     USE_GEOMETRY_LIGHT_POINT = True
+    # Längsachse je Familientyp aus der Geometrie (Cache, wird beim Neueinlesen geleert)
+    _GEOMETRY_AXIS_CACHE = {}
     """
     Extracts Lighting Fixtures (OST_LightingFixtures) and maps them into Luminaire models.
     """
@@ -47,6 +49,7 @@ class FixtureExtractor(object):
     @classmethod
     def get_all_fixtures(cls, doc):
         """Returns all placed Lighting Fixture instances in the document."""
+        cls._GEOMETRY_AXIS_CACHE = {}
         try:
             from Autodesk.Revit.DB import FilteredElementCollector, BuiltInCategory
             collector = FilteredElementCollector(doc) \
@@ -226,6 +229,56 @@ class FixtureExtractor(object):
         return family_name, type_name, type_id_int
 
     @classmethod
+    def geometry_long_axis(cls, elem, type_key=None):
+        """
+        Längsachse ('X'/'Y') aus der Geometrie der Familie in Familienkoordinaten, sonst None.
+        1. Symbolgeometrie (GeometryInstance.GetSymbolGeometry) - unabhängig von der Drehung.
+        2. Ersatz: achsparalleler Umgrenzungsrahmen, wenn die Leuchte achsparallel steht.
+        """
+        key = None
+        if type_key is not None:
+            try:
+                key = u"{}|{}".format(getattr(getattr(elem, "Document", None), "Title", u""), type_key)
+            except Exception:
+                key = None
+        if key is not None and key in cls._GEOMETRY_AXIS_CACHE:
+            return cls._GEOMETRY_AXIS_CACHE[key]
+        axis = None
+        try:
+            from Autodesk.Revit.DB import Options, GeometryInstance
+            geo = elem.get_Geometry(Options())
+            if geo is not None:
+                for g in geo:
+                    if isinstance(g, GeometryInstance):
+                        sg = g.GetSymbolGeometry()
+                        bb = sg.GetBoundingBox() if sg is not None else None
+                        if bb is not None:
+                            axis = long_axis_from_extents((bb.Max.X - bb.Min.X) * FEET_TO_METERS,
+                                                          (bb.Max.Y - bb.Min.Y) * FEET_TO_METERS)
+                        break
+        except Exception:
+            axis = None
+        if key is not None:
+            cls._GEOMETRY_AXIS_CACHE[key] = axis
+        if axis is None:
+            # Ersatz über den Umgrenzungsrahmen (nur bei achsparalleler Leuchte eindeutig)
+            try:
+                bb = elem.get_BoundingBox(None)
+                tf = elem.GetTransform()
+                if bb is not None and tf is not None:
+                    wx = (bb.Max.X - bb.Min.X) * FEET_TO_METERS
+                    wy = (bb.Max.Y - bb.Min.Y) * FEET_TO_METERS
+                    bxx = abs(float(tf.BasisX.X))
+                    bxy = abs(float(tf.BasisX.Y))
+                    if bxx > 0.996:
+                        axis = long_axis_from_extents(wx, wy)
+                    elif bxy > 0.996:
+                        axis = long_axis_from_extents(wy, wx)
+            except Exception:
+                axis = None
+        return axis
+
+    @classmethod
     def extract_luminaire(cls, elem, family_long_axis_map=None, warnings_collector=None):
         """
         Extracts position, rotation, family, type, and photometric metadata from a Revit fixture.
@@ -271,7 +324,11 @@ class FixtureExtractor(object):
                     long_axis = str(axis_val).upper()
                     break
 
-        # 3. Default fallback with diagnostic warning for unknown families
+        # 3. Längere Seite der Familiengeometrie (Familienkoordinaten)
+        if long_axis is None:
+            long_axis = cls.geometry_long_axis(elem, type_id_int)
+
+        # 4. Default fallback with diagnostic warning for unknown families
         if long_axis is None:
             long_axis = DEFAULT_FAMILY_LONG_AXIS  # "Y"
             warn_msg = u"Warnung: Leuchtenfamilie '{}' hat unbekannte Längsachsen-Ausrichtung. Es wird Standard '{}' angenommen.".format(
@@ -340,6 +397,10 @@ class FixtureExtractor(object):
                             else:
                                 # Long axis Y: Revit axes match EULUMDAT directly
                                 rot_matrix = (bx, by, bz)
+                        # Oben stehen die lokalen Achsen (u_x, u_y, u_z) zeilenweise. Luminaire.get_rotation_matrix()
+                        # erwartet sie spaltenweise (R = [u_x u_y u_z], Welt = R * lokal) -> transponieren.
+                        # Ohne diesen Schritt würden schräg gedrehte Leuchten gespiegelt (-Winkel) gerechnet.
+                        rot_matrix = tuple(tuple(rot_matrix[j][i] for j in range(3)) for i in range(3))
             except Exception:
                 pass
 

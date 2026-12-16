@@ -179,6 +179,44 @@ def _status_label(result, is_met):
     return u"Nicht erfüllt"
 
 
+def luminaire_outline_svg(lum, sx, sy, scale, flip_x=False, flip_y=False, rotation_deg=0):
+    """
+    Umriss der leuchtenden Fläche als SVG-Polygon um den Bildpunkt (sx, sy), ausgerichtet an der
+    Leuchtenlängsachse (lokale y-Achse, C90) - so ist die gerechnete Ausrichtung im Bild prüfbar.
+    Leerer Text, wenn keine Abmessungen bekannt sind.
+    """
+    try:
+        from .direct import luminous_dimensions
+        length, width = luminous_dimensions(lum)
+        R = lum.get_rotation_matrix()
+        ux = float(R[0][1])
+        uy = float(R[1][1])
+    except Exception:
+        return u""
+    n = math.hypot(ux, uy)
+    if length <= 0.0 or n < 1e-6:
+        return u""
+    ux /= n
+    uy /= n
+    if flip_x:
+        ux = -ux
+    if flip_y:
+        uy = -uy
+    if rotation_deg:
+        a = math.radians(float(rotation_deg))
+        ux, uy = ux * math.cos(a) - uy * math.sin(a), ux * math.sin(a) + uy * math.cos(a)
+    dx, dy = ux, -uy   # SVG-y zeigt nach unten
+    px, py = -dy, dx
+    hl = max(4.0, length * scale * 0.5)
+    hw = max(2.0, width * scale * 0.5)
+    pts = [(sx + dx * hl + px * hw, sy + dy * hl + py * hw),
+           (sx + dx * hl - px * hw, sy + dy * hl - py * hw),
+           (sx - dx * hl - px * hw, sy - dy * hl - py * hw),
+           (sx - dx * hl + px * hw, sy - dy * hl + py * hw)]
+    return (u'<polygon points="' + u" ".join(u"{:.1f},{:.1f}".format(x, y) for x, y in pts)
+            + u'" fill="#fdf6e3" fill-opacity="0.9" stroke="#f39c12" stroke-width="1.5"/>')
+
+
 def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=None, flip_x=None, flip_y=None, room_geometry=None):
     """
     Generates a high-quality SVG graphic representing the room boundary,
@@ -366,15 +404,24 @@ def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=
 
         lum_label = format_luminaire_label(lum, idx)
 
+        # Umriss der leuchtenden Fläche in gerechneter Ausrichtung; ohne Abmessungen Richtungsstrich
+        outline = luminaire_outline_svg(lum, sx, sy, scale, flip_x, flip_y, rotation_deg)
+        if outline:
+            svg_parts.append(outline)
+            tick = u''
+        else:
+            tick = (u'<line x1="0" y1="0" x2="{:.1f}" y2="{:.1f}" stroke="#ffffff" stroke-width="2.5" '
+                    u'stroke-linecap="round"/>').format(dx, dy)
+
         # Luminaire marker
         svg_parts.append(
-            u'<g transform="translate({:.1f},{:.1f})">'
-            u'<circle cx="0" cy="0" r="7" fill="#f39c12" stroke="#ffffff" stroke-width="1.8" filter="url(#glow)"/>'
-            u'<line x1="0" y1="0" x2="{:.1f}" y2="{:.1f}" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>'
-            u'<circle cx="0" cy="0" r="2.5" fill="#ffffff"/>'
-            u'<text x="9" y="-9" fill="#f1c40f" font-size="11" font-weight="bold">{}</text>'
-            u'<title>Leuchte #{:02d}: {} ({}) | Raum: X={:.2f}m, Y={:.2f}m, h={:.2f}m | rot={:.0f}°</title>'
-            u'</g>'.format(sx, sy, dx, dy, lum_label, idx + 1, lum.type_name, getattr(lum, "family_name", u""), rel_lx, rel_ly, rel_lz, rot)
+            (u'<g transform="translate({:.1f},{:.1f})">'
+             u'<circle cx="0" cy="0" r="7" fill="#f39c12" stroke="#ffffff" stroke-width="1.8" filter="url(#glow)"/>'
+             u'{}'
+             u'<circle cx="0" cy="0" r="2.5" fill="#ffffff"/>'
+             u'<text x="9" y="-9" fill="#f1c40f" font-size="11" font-weight="bold">{}</text>'
+             u'<title>Leuchte #{:02d}: {} ({}) | Raum: X={:.2f}m, Y={:.2f}m, h={:.2f}m | rot={:.0f}°</title>'
+             u'</g>').format(sx, sy, tick, lum_label, idx + 1, lum.type_name, getattr(lum, "family_name", u""), rel_lx, rel_ly, rel_lz, rot)
         )
 
     # Legend Bar at bottom
