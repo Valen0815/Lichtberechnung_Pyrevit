@@ -62,37 +62,34 @@ def calculate_direct_contribution(point, luminaire, normal=None, maintenance_fac
     else:
         nx, ny, nz = nx / n_len, ny / n_len, nz / n_len
 
-    # Angle of incidence theta: cos(theta) = n . (-d) / r = (-nx*dx - ny*dy - nz*dz) / r
-    cos_theta = (-nx * dx - ny * dy - nz * dz) / r
-    if cos_theta <= 0.0:
-        # Light arrives from behind the evaluation surface
-        return 0.0
-
-    # Local direction vector d_local = R^T * d
-    # R has columns (u_x, u_y, u_z)
     R = luminaire.get_rotation_matrix()
-    dl_x = R[0][0] * dx + R[1][0] * dy + R[2][0] * dz
-    dl_y = R[0][1] * dx + R[1][1] * dy + R[2][1] * dz
-    dl_z = R[0][2] * dx + R[1][2] * dy + R[2][2] * dz
+    mf = 1.0 if maintenance_factor is None else max(0.0, float(maintenance_factor))
 
-    # In local luminaire system, beam axis (nadir, gamma = 0) is along -u_z (dl_z < 0).
-    cos_gamma = -dl_z / r
-    cos_gamma = max(-1.0, min(1.0, cos_gamma))
-    gamma_rad = math.acos(cos_gamma)
-    gamma_deg = math.degrees(gamma_rad)
+    # Starkes Nahfeld (r < SUBSOURCE_TRIGGER x leuchtende Abmessung, z. B. Decke direkt über der Leuchte): Leuchte in
+    # Teilquellen zerlegen (je Teilquelle r >= 5 x Teilquellenmaß), sonst Punktquelle wie bisher.
+    # Leuchtende Länge entlang der lokalen y-Achse (C90-C270), Breite entlang x (C0-C180).
+    length_m, width_m = luminous_dimensions(luminaire)
+    n_l = n_w = 1
+    if length_m > 1e-3 and r < SUBSOURCE_TRIGGER * length_m:
+        n_l = min(MAX_SUBSOURCES_LENGTH, int(math.ceil(SUBSOURCE_FACTOR * length_m / r)))
+    if width_m > 1e-3 and r < SUBSOURCE_TRIGGER * width_m:
+        n_w = min(MAX_SUBSOURCES_WIDTH, int(math.ceil(SUBSOURCE_FACTOR * width_m / r)))
 
-    # Local azimuth angle C in [0, 360)
-    phi_rad = math.atan2(dl_y, dl_x)
-    phi_deg = math.degrees(phi_rad)
-    c_local = phi_deg % 360.0
-    if c_local < 0:
-        c_local += 360.0
+    if n_l == 1 and n_w == 1:
+        illuminance = _point_source(px, py, pz, nx, ny, nz, lx, ly, lz, R, luminaire) * mf
+    else:
+        total = 0.0
+        for i in range(n_l):
+            oy = ((i + 0.5) / n_l - 0.5) * length_m
+            for j in range(n_w):
+                ox = ((j + 0.5) / n_w - 0.5) * width_m
+                sx = lx + R[0][0] * ox + R[0][1] * oy
+                sy = ly + R[1][0] * ox + R[1][1] * oy
+                sz = lz + R[2][0] * ox + R[2][1] * oy
+                total += _point_source(px, py, pz, nx, ny, nz, sx, sy, sz, R, luminaire)
+        illuminance = total / float(n_l * n_w) * mf
 
-    # Luminous intensity I(C, gamma) in Candela
-    intensity = luminaire.photometric_data.get_intensity(
-        c_local, gamma_deg, target_flux=luminaire.luminous_flux
-    )
-    if intensity <= 0.0:
+    if illuminance <= 0.0:
         return 0.0
 
     # Optional plausibility check for point-source approximation:
@@ -101,9 +98,57 @@ def calculate_direct_contribution(point, luminaire, normal=None, maintenance_fac
         if not valid:
             warn_callback(u"Nahfeld-Warnung (NÄHERUNG): Abstand r ({:.2f} m) < 5x Leuchtenmaß (Verhältnis {:.1f})".format(r, ratio))
 
-    mf = 1.0 if maintenance_factor is None else max(0.0, float(maintenance_factor))
-    illuminance = (intensity * cos_theta / r_sq) * mf
     return max(0.0, illuminance)
+
+
+# Teilquellen-Zerlegung im Nahfeld (je Teilquelle gilt wieder etwa r >= 5 x Teilquellenmaß)
+SUBSOURCE_FACTOR = 5.0
+# Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß (vorgesehen: 1.0). Vorerst 0.0 = aus (reine Punktquelle),
+# bis die Anpassung der eingefrorenen Werte in tests/test_golden_master.py freigegeben ist.
+SUBSOURCE_TRIGGER = 0.0
+MAX_SUBSOURCES_LENGTH = 32
+MAX_SUBSOURCES_WIDTH = 8
+
+
+def luminous_dimensions(luminaire):
+    """Leuchtende Länge und Breite in m (Revit-Werte vor LDT-Werten, wie check_point_source_validity)."""
+    length = getattr(luminaire, "luminous_length", None)
+    width = getattr(luminaire, "luminous_width", None)
+    if length is not None or width is not None:
+        return (length or 0.0) / 1000.0, (width or 0.0) / 1000.0
+    pd = getattr(luminaire, "photometric_data", None)
+    if pd is None:
+        return 0.0, 0.0
+    return (getattr(pd, "luminous_length", 0.0) or 0.0) / 1000.0, (getattr(pd, "luminous_width", 0.0) or 0.0) / 1000.0
+
+
+def _point_source(px, py, pz, nx, ny, nz, lx, ly, lz, R, luminaire):
+    """Beleuchtungsstärke (ohne Wartungsfaktor) einer Punktquelle an (lx, ly, lz) mit Lichtstärkeverteilung der Leuchte."""
+    dx = px - lx
+    dy = py - ly
+    dz = pz - lz
+    r_sq = dx * dx + dy * dy + dz * dz
+    if r_sq < 1e-8:
+        return 0.0
+    r = math.sqrt(r_sq)
+    # Angle of incidence theta: cos(theta) = n . (-d) / r
+    cos_theta = (-nx * dx - ny * dy - nz * dz) / r
+    if cos_theta <= 0.0:
+        return 0.0
+    # Local direction vector d_local = R^T * d (R has columns u_x, u_y, u_z)
+    dl_x = R[0][0] * dx + R[1][0] * dy + R[2][0] * dz
+    dl_y = R[0][1] * dx + R[1][1] * dy + R[2][1] * dz
+    dl_z = R[0][2] * dx + R[1][2] * dy + R[2][2] * dz
+    # Beam axis (nadir, gamma = 0) is along -u_z
+    cos_gamma = max(-1.0, min(1.0, -dl_z / r))
+    gamma_deg = math.degrees(math.acos(cos_gamma))
+    c_local = math.degrees(math.atan2(dl_y, dl_x)) % 360.0
+    if c_local < 0:
+        c_local += 360.0
+    intensity = luminaire.photometric_data.get_intensity(c_local, gamma_deg, target_flux=luminaire.luminous_flux)
+    if intensity <= 0.0:
+        return 0.0
+    return intensity * cos_theta / r_sq
 
 
 def calculate_single_contribution(point, luminaire, maintenance_factor=1.0):
