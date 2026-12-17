@@ -171,8 +171,8 @@ LIGHT_POINT_MAX_BELOW_INSERTION = 2.5   # m
 
 # Lichtpunkt von Anbauleuchten aus der Leuchtenhöhe der LDT (wie DIALux: Montagehöhe - Leuchtenhöhe).
 USE_LDT_LIGHT_POINT = True
-LDT_LIGHT_POINT_TOP_TOLERANCE = 0.05    # m; Oberkante Körper am Einfügepunkt -> Anbau (nicht Einbau)
-LDT_LIGHT_POINT_PENDANT_MARGIN = 0.25   # m; Körper deutlich höher als die LDT-Leuchte -> abgehängt
+LDT_LIGHT_POINT_RECESSED_TOLERANCE = 0.02  # m; Unterkante am Einfügepunkt -> Einbauleuchte
+LDT_LIGHT_POINT_PENDANT_MARGIN = 0.25   # m; Körper deutlich tiefer als die LDT-Leuchte -> abgehängt
 LDT_LIGHT_POINT_MAX_HEIGHT = 0.5        # m; plausible Leuchtenhöhe aus der LDT
 
 
@@ -219,10 +219,16 @@ def compute_light_point_z(insertion_z, bbox_min_z, bbox_max_z, emit_downwards=Tr
 
 def effective_light_point_z(lum):
     """
-    Lichtpunkthöhe, mit der gerechnet wird. Bei Anbauleuchten (Körper hängt unter dem Einfügepunkt, nicht
-    abgehängt) gilt Einfügepunkt - Leuchtenhöhe laut LDT: Revit-Familien sind oft nur ungefähr modelliert,
-    die LDT beschreibt die gemessene Leuchte. Einbau-, Pendel- und nach oben strahlende Leuchten sowie
-    Leuchten ohne LDT-Höhe behalten den Lichtpunkt aus der Geometrie (lum.z).
+    Lichtpunkthöhe, mit der gerechnet wird. Revit-Familien sind oft nur ungefähr modelliert (Platzhalter),
+    die LDT beschreibt die gemessene Leuchte. Daher bestimmt die Familie nur Lage und Montageart, die
+    Bauhöhe kommt aus der LDT:
+    - Einbauleuchte (Unterkante am Einfügepunkt): Lichtpunkt aus der Geometrie (lum.z).
+    - Pendelleuchte mit Pendellänge p aus Revit (lum.pendant_length), Einfügepunkt an der Decke
+      (Unterkante mindestens p unter dem Einfügepunkt): Einfügepunkt - p - Leuchtenhöhe laut LDT.
+    - Anbauleuchte (Unterkante höchstens LDT-Höhe + 25 cm unter dem Einfügepunkt; auch Familien, deren
+      Einfügepunkt mit der Pendellänge mitwandert): Einfügepunkt - Leuchtenhöhe laut LDT.
+    - sonst (abgehängt ohne Pendellänge), nach oben strahlende Leuchten und Leuchten ohne LDT-Höhe:
+      Lichtpunkt aus der Geometrie.
     """
     z = float(lum.z)
     if not USE_LDT_LIGHT_POINT or not getattr(lum, "emit_downwards", True):
@@ -230,16 +236,23 @@ def effective_light_point_z(lum):
     ins = getattr(lum, "insertion_z", None)
     top = getattr(lum, "body_top_z", None)
     pd = getattr(lum, "photometric_data", None)
+    # body_top_z ist nur gesetzt, wenn die Geometrie plausibel gelesen wurde
     if ins is None or top is None or pd is None or getattr(pd, "is_synthetic", False):
         return z
     h = float(getattr(pd, "luminaire_height", 0.0) or 0.0) / 1000.0
     if h <= 0.005 or h > LDT_LIGHT_POINT_MAX_HEIGHT:
         return z
-    if abs(top - ins) > LDT_LIGHT_POINT_TOP_TOLERANCE:
+    below = ins - z
+    if below < LDT_LIGHT_POINT_RECESSED_TOLERANCE:
         return z
-    if top - z > h + LDT_LIGHT_POINT_PENDANT_MARGIN:
-        return z
-    return top - h
+    p = getattr(lum, "pendant_length", None)
+    if p is not None and p > 0.0 and below >= p + LDT_LIGHT_POINT_RECESSED_TOLERANCE:
+        cand = ins - p - h
+        if abs(cand - z) <= LDT_LIGHT_POINT_PENDANT_MARGIN:
+            return cand
+    if below <= h + LDT_LIGHT_POINT_PENDANT_MARGIN:
+        return ins - h
+    return z
 
 
 class Luminaire(object):
@@ -282,6 +295,8 @@ class Luminaire(object):
         self.insertion_z = None
         # Oberkante der Leuchtengeometrie (für den Lichtpunkt aus der LDT-Leuchtenhöhe)
         self.body_top_z = None
+        # Pendellänge aus Revit (m), z. B. "Abstand zw. Leuchte u. Decke"; None = unbekannt
+        self.pendant_length = None
 
 
     @property

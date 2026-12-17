@@ -407,6 +407,10 @@ class LuminaireViewModel(System.Object):
         if abs(d) < 0.005:
             return u"Lichtpunkt = Einfügepunkt der Familie"
         if abs(z - self.luminaire.z) > 0.0005:
+            p = getattr(self.luminaire, "pendant_length", None)
+            if p and d > p + 0.0005:
+                return (u"Lichtpunkt {:.3f} m unter dem Einfügepunkt (Pendelleuchte: Pendellänge {:.3f} m "
+                        u"aus Revit + Leuchtenhöhe laut LDT)").format(d, p)
             return u"Lichtpunkt {:.3f} m unter dem Einfügepunkt (Anbauleuchte: Leuchtenhöhe laut LDT)".format(d)
         return u"Lichtpunkt {:.2f} m {} dem Einfügepunkt (Unter-/Oberkante der Leuchtengeometrie)".format(abs(d), u"unter" if d > 0 else u"über")
 

@@ -124,6 +124,11 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
         self.tool_settings = load_tool_settings(cur_dir)
         FixtureExtractor.USE_GEOMETRY_LIGHT_POINT = bool(self.tool_settings.get("light_point_from_geometry", True))
+        _pend = self.tool_settings.get("pendant_length_parameters")
+        if isinstance(_pend, (str, type(u""))):
+            _pend = [_pend]
+        if isinstance(_pend, list):
+            FixtureExtractor.PENDANT_PARAM_NAMES = [p for p in _pend if p]
         CeilingFinder.configure(self.doc, self.tool_settings)
         self.ldt_library = LdtLibrary(self.storage_dir, cur_dir, self.tool_settings)
         # Schreibzugriffe aus dem modelllosen Fenster laufen über ein ExternalEvent (PLAN.md 3.2)

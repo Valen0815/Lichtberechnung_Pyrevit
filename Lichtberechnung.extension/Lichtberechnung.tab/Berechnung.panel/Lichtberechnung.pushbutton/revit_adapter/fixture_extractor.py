@@ -37,9 +37,46 @@ PHOTOMETRIC_PARAM_NAMES = [
 ]
 
 
+DEFAULT_PENDANT_PARAM_NAMES = [
+    u"Abstand zw. Leuchte u. Decke",
+    u"Pendellänge",
+    u"Abhängehöhe",
+    u"LB_Pendellaenge",
+]
+
+
+def _pendant_length_m(p):
+    """Pendellänge in m aus einem Revit-Parameter (Länge intern in Fuß, sonst Zahl/Text in m oder mm)."""
+    if p is None or not p.HasValue:
+        return None
+    try:
+        from Autodesk.Revit.DB import StorageType
+        st = p.StorageType
+        if st == StorageType.Double:
+            v = float(p.AsDouble()) * FEET_TO_METERS
+            return v if 0.0 <= v <= 20.0 else None
+        if st in (StorageType.String, StorageType.Integer):
+            text = p.AsString() if st == StorageType.String else u"{}".format(p.AsInteger())
+            m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?", text or u"", re.IGNORECASE)
+            if not m:
+                return None
+            v = float(m.group(1).replace(u",", u"."))
+            unit = (m.group(2) or u"").lower()
+            if unit == u"mm" or (unit == u"" and v >= 20.0):
+                v /= 1000.0
+            elif unit == u"cm":
+                v /= 100.0
+            return v if 0.0 <= v <= 20.0 else None
+    except Exception:
+        pass
+    return None
+
+
 class FixtureExtractor(object):
     # Lichtpunkt aus der Unterkante der Leuchtengeometrie statt aus dem Einfügepunkt (settings: light_point_from_geometry)
     USE_GEOMETRY_LIGHT_POINT = True
+    # Parameter mit der Pendellänge (settings: pendant_length_parameters)
+    PENDANT_PARAM_NAMES = list(DEFAULT_PENDANT_PARAM_NAMES)
     # Längsachse je Familientyp aus der Geometrie (Cache, wird beim Neueinlesen geleert)
     _GEOMETRY_AXIS_CACHE = {}
     """
@@ -509,6 +546,18 @@ class FixtureExtractor(object):
         )
         lum.insertion_z = insertion_z
         lum.body_top_z = body_top if cls.USE_GEOMETRY_LIGHT_POINT else None
+        # Pendellänge (Exemplar vor Typ); nur für den Lichtpunkt abgehängter Leuchten
+        for owner in (elem, getattr(elem, "Symbol", None)):
+            if owner is None or not hasattr(owner, "LookupParameter") or lum.pendant_length is not None:
+                continue
+            for p_name in cls.PENDANT_PARAM_NAMES:
+                try:
+                    v = _pendant_length_m(owner.LookupParameter(p_name))
+                except Exception:
+                    v = None
+                if v is not None:
+                    lum.pendant_length = v
+                    break
         return lum
 
     @classmethod

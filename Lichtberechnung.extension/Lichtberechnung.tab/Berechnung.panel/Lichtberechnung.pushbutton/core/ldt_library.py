@@ -42,6 +42,8 @@ DEFAULT_SETTINGS = {
     # Nach "Berechnen" die Ergebnisse sofort in die Räume schreiben
     "write_results_after_calculation": False,
     "light_point_from_geometry": True,
+    # Pendellänge abgehängter Leuchten (erster gefundener Parameter am Exemplar, sonst am Typ)
+    "pendant_length_parameters": [u"Abstand zw. Leuchte u. Decke", u"Pendellänge", u"Abhängehöhe", u"LB_Pendellaenge"],
     # Deckenhöhe: Raumparameter (erster gefüllter) und Suche in Decken/Rohdecken des Modells und der Verknüpfungen
     "ceiling_height_parameters": [u"Lichte Raumhöhe", u"Deckenhöhe", u"LB_Deckenhoehe"],
     "ceiling_from_model": True,

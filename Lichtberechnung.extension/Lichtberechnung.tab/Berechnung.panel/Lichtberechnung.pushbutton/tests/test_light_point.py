@@ -34,11 +34,12 @@ class TestLightPoint(unittest.TestCase):
         self.assertEqual(compute_light_point_z(2.0, 2.8, 3.0, True), (2.0, "insertion"))
 
 
-def _lum(z, insertion, top, ldt_height_mm, down=True):
+def _lum(z, insertion, top, ldt_height_mm, down=True, pendant=None):
     lum = Luminaire("L", "F", "T", 0.0, 0.0, z, emit_downwards=down,
                     photometric_data=PhotometricData(luminaire_height=ldt_height_mm))
     lum.insertion_z = insertion
     lum.body_top_z = top
+    lum.pendant_length = pendant
     return lum
 
 
@@ -51,8 +52,27 @@ class TestLdtLightPoint(unittest.TestCase):
         # Einbauleuchte: Gehäuse über dem Einfügepunkt (Deckenunterseite)
         self.assertAlmostEqual(effective_light_point_z(_lum(3.00, 3.00, 3.12, 90.0)), 3.00)
 
+    def test_surface_family_with_part_above_insertion(self):
+        # Platzhalterfamilie 13 cm hoch, Bauteil bis zur Decke (3,70) über dem Einfügepunkt 3,60
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.47, 3.60, 3.70, 71.0)), 3.529)
+
     def test_pendant_keeps_geometry(self):
         self.assertAlmostEqual(effective_light_point_z(_lum(2.63, 3.70, 3.70, 71.0)), 2.63)
+
+    def test_pendant_with_length_parameter(self):
+        # Einfügepunkt an der Decke, 1 m Pendel, Familie 13 cm hoch -> 3,70 - 1,00 - 0,071
+        self.assertAlmostEqual(effective_light_point_z(_lum(2.57, 3.70, 3.70, 71.0, pendant=1.0)), 2.629)
+
+    def test_family_moving_insertion_with_pendant(self):
+        # Einfügepunkt wandert mit dem Pendel (2,60), Körper direkt darunter: Anbau-Regel
+        self.assertAlmostEqual(effective_light_point_z(_lum(2.47, 2.60, 3.70, 71.0, pendant=1.0)), 2.529)
+
+    def test_pendant_parameter_implausible_keeps_geometry(self):
+        # Pendellänge passt nicht zur Geometrie (> 25 cm Abweichung) -> Unterkante aus Revit
+        self.assertAlmostEqual(effective_light_point_z(_lum(2.00, 3.70, 3.70, 71.0, pendant=0.5)), 2.00)
+
+    def test_recessed_with_pendant_parameter_zero(self):
+        self.assertAlmostEqual(effective_light_point_z(_lum(3.00, 3.00, 3.12, 90.0, pendant=0.0)), 3.00)
 
     def test_without_ldt_height_or_body(self):
         self.assertAlmostEqual(effective_light_point_z(_lum(3.47, 3.60, 3.60, 0.0)), 3.47)

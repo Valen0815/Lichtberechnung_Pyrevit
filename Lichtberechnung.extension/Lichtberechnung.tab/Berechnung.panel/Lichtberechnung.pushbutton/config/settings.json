@@ -16,6 +16,13 @@
   "write_results_after_calculation": false,
   "_hinweis_lichtpunkt": "light_point_from_geometry: Lichtpunkthöhe aus der Unterkante (bei nach oben strahlenden Leuchten Oberkante) der Leuchtengeometrie in Revit statt aus dem Einfügepunkt der Familie. false = Einfügepunkt verwenden.",
   "light_point_from_geometry": true,
+  "_hinweis_pendellaenge": "pendant_length_parameters: Parameter mit der Pendellänge abgehängter Leuchten (Exemplar vor Typ). Hängt die Leuchte tiefer als die Pendellänge unter dem Einfügepunkt, gilt Lichtpunkt = Einfügepunkt - Pendellänge - Leuchtenhöhe laut LDT. Familien, deren Einfügepunkt mit der Pendellänge mitwandert, werden wie Anbauleuchten behandelt.",
+  "pendant_length_parameters": [
+    "Abstand zw. Leuchte u. Decke",
+    "Pendellänge",
+    "Abhängehöhe",
+    "LB_Pendellaenge"
+  ],
   "_hinweis_deckenhoehe": "Deckenhöhe je Raum (für Indirektlicht und Wände): eigener Wert im Tool > Raumparameter (ceiling_height_parameters, erster gefüllter; Länge, Zahl oder Text wie '3,00' / '3000 mm') > Decke bzw. Rohdecke im Modell und in geladenen Verknüpfungen (ceiling_from_model) > Montagehöhe der Deckenleuchten > Höhe des MEP-Raums.",
   "ceiling_height_parameters": [
     "Lichte Raumhöhe",

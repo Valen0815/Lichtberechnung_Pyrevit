@@ -39,9 +39,18 @@ von GitHub geladenen ZIP, aus dem Archiv. Fehlt beides, erscheint „Kennung unb
 - Projektdaten liegen neben der Zentraldatei in `Lichtberechnung/` (Ergebnisse,
   LDT-Dateien, Datenblätter, Berichte). Mehrere Personen können gleichzeitig
   speichern; die Datei wird zusammengeführt.
-- Lichtpunkthöhe: Standardmäßig rechnet das Tool ab der Unterkante der
-  Leuchtengeometrie in Revit, nicht ab dem Einfügepunkt der Familie
-  (`light_point_from_geometry`). Die Leuchtentabelle zeigt beide Höhen.
+- Lichtpunkthöhe: Die Revit-Familie bestimmt Lage und Montageart, die Bauhöhe
+  der Leuchte kommt aus der LDT (Familien sind oft nur Platzhalter):
+  - Einbauleuchte (Unterkante am Einfügepunkt): Einfügepunkt.
+  - Anbauleuchte (Körper direkt unter dem Einfügepunkt, auch wenn der
+    Einfügepunkt mit der Pendellänge mitwandert): Einfügepunkt − Leuchtenhöhe laut LDT.
+  - Pendelleuchte mit Einfügepunkt an der Decke: Einfügepunkt − Pendellänge −
+    Leuchtenhöhe laut LDT. Die Pendellänge kommt aus `pendant_length_parameters`
+    (Standard: „Abstand zw. Leuchte u. Decke“, „Pendellänge“, „Abhängehöhe“,
+    `LB_Pendellaenge`); ohne Parameter gilt die Unterkante der Familie.
+  - `light_point_from_geometry: false` rechnet ab dem Einfügepunkt.
+
+  Die Leuchtentabelle zeigt Lichtpunkt und Einfügepunkt; der Tooltip nennt die Regel.
 - Deckenhöhe (für Indirektlicht, Decken- und Wandwerte): Das Tool sucht sie in
   dieser Reihenfolge:
   1. eigener Wert im Feld „Deckenhöhe“ des Raums,
