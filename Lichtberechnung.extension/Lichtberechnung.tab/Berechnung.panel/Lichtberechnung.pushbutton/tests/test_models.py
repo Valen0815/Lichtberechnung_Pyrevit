@@ -178,7 +178,8 @@ class TestModels(unittest.TestCase):
             if found:
                 break
         self.assertTrue(found, "Klassenzimmer preset must be present")
-        self.assertEqual(classroom["target_lux"], 300.0)
+        # DIN EN 12464-1:2021 Ref.-Nr. 44.1: 500 lx
+        self.assertEqual(classroom["target_lux"], 500.0)
         self.assertIn("standard", classroom)
 
     def test_calculation_settings_serialization(self):

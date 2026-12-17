@@ -147,7 +147,30 @@ class TestRequirements(unittest.TestCase):
         self.assertAlmostEqual(req["target_u0"], 0.40)
         self.assertAlmostEqual(req["target_em_wall"], 50.0)
         self.assertAlmostEqual(req["target_em_ceiling"], 30.0)
+        self.assertTrue(req["requirements_verified"])
+        self.assertEqual(norm_row_label("VERK.FLUR"), u"Tab. 9.1")
+
+    def test_rows_without_norm_values_stay_proposals(self):
+        # Restaurants: DIN EN 12464-1 legt keine Beleuchtungsstärke fest
+        req = room_type_requirements(_type(self.cats, u"Restaurants & Speiseräume"), "EN12464-1:2021")
         self.assertFalse(req["requirements_verified"])
+        self.assertAlmostEqual(req["target_em_wall"], 0.0)
+
+    def test_checked_rows_match_norm_tables(self):
+        # Stichproben aus DIN EN 12464-1:2021 (Wiedergabe TRILUX 2022 / AMEV 2023)
+        cases = [
+            (u"Unterrichtsräume (Grund- u. weiterführende Schulen)", 500.0, 0.60, 150.0, 100.0),
+            (u"Technikräume / Schaltgeräteräume", 200.0, 0.40, 50.0, 30.0),
+            (u"Treppen, Rolltreppen, Fahrbänder", 100.0, 0.40, 50.0, 30.0),
+            (u"Ablegen, Kopieren, Büro-Verkehrszonen", 300.0, 0.40, 100.0, 75.0),
+        ]
+        for name, em, u0, wall, ceiling in cases:
+            req = room_type_requirements(_type(self.cats, name), "EN12464-1:2021")
+            self.assertAlmostEqual(req["target_illuminance"], em, msg=name)
+            self.assertAlmostEqual(req["target_u0"], u0, msg=name)
+            self.assertAlmostEqual(req["target_em_wall"], wall, msg=name)
+            self.assertAlmostEqual(req["target_em_ceiling"], ceiling, msg=name)
+            self.assertTrue(req["requirements_verified"], msg=name)
 
     def test_corridor_asr_uses_asr_target(self):
         req = room_type_requirements(self.flur, "ASR_A3.4")
@@ -235,14 +258,17 @@ class TestEngineUsesRoomTypeRequirements(unittest.TestCase):
         self.assertAlmostEqual(res.evaluation_areas["walls"].target_em, 50.0)
         self.assertAlmostEqual(res.evaluation_areas["ceiling"].target_em, 30.0)
         self.assertAlmostEqual(res.evaluation_areas["task"].target_u0, 0.40)
-        self.assertIn(u"Verkehrszonen", res.evaluation_areas["walls"].norm_ref)
+        self.assertIn(u"Tab. 9.1", res.evaluation_areas["walls"].norm_ref)
         if res.ugr and res.ugr.get("available"):
             self.assertAlmostEqual(res.ugr.get("limit"), 28.0)
+        from core.report import room_type_html
+        self.assertTrue(res.requirements_verified)
+        self.assertNotIn(u"noch nicht gegen den Normtext", room_type_html(res, u"Flur"))
         # ungeprüfte Vorschlagswerte: Vermerk am Ergebnis (Normkarte, Bericht), kein Hinweis je Raum
+        res = self._calc(u"Restaurants & Speiseräume")
         self.assertFalse(res.requirements_verified)
         self.assertFalse(any(u"Vorschlagswerte" in w for w in res.warnings))
-        from core.report import room_type_html
-        self.assertIn(u"noch nicht gegen den Normtext", room_type_html(res, u"Flur"))
+        self.assertIn(u"noch nicht gegen den Normtext", room_type_html(res, u"Restaurant"))
 
     def test_office_without_review_warning(self):
         res = self._calc(u"Schreiben, Lesen, Datenverarbeitung (Standard-Büro)")

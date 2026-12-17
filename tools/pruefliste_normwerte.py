@@ -60,33 +60,40 @@ def main():
     w(u"Automatisch erzeugt mit `tools/pruefliste_normwerte.py`. Nicht von Hand bearbeiten.")
     w(u"")
     w(u"**Stand:** {} von {} EN-Zeilen sind noch Vorschlagswerte (`verified: false`). "
-      u"Räume mit solchen Werten werden berechnet, Ergebnis und Bericht tragen aber den Hinweis "
-      u"„Vorschlagswerte, noch nicht gegen den Normtext geprüft“.".format(len(open_rows), len(en)))
+      u"Räume mit solchen Werten werden berechnet, Ergebnis und Bericht tragen aber den Vermerk "
+      u"„Sollwerte ungeprüft (Vorschlag)“.".format(len(open_rows), len(en)))
     w(u"")
+    sources = _load(EN_PATH).get("sources") or {}
+    if sources:
+        w(u"**Geprüft gegen** (Spalte „Quelle“), nicht gegen den Normtext selbst:")
+        w(u"")
+        for short, full in sorted(sources.items()):
+            w(u"- {}: {}".format(short, full))
+        w(u"")
     w(u"## So wird geprüft")
     w(u"")
     w(u"1. Zeile mit dem Normtext vergleichen (Ē_m, U_o, R_UGL, R_a; Wand/Decke/Ē_z nach 5.3.3–5.3.6 bzw. Tabellenspalten).")
     w(u"2. In `Lichtberechnung.pushbutton/data/requirements_en_12464_1_2021.json` die Werte korrigieren, "
-      u"bei Bedarf `ref` auf die Tabellennummer der Norm setzen (z. B. `\"ref\": \"5.36.1\"`) "
+      u"bei Bedarf `ref` auf die Tabellennummer der Norm setzen (z. B. `\"ref\": \"44.1\"`) "
       u"und `\"verified\": true` setzen.")
     w(u"3. Liste neu erzeugen: `python tools/pruefliste_normwerte.py`.")
     w(u"")
     w(u"Spalten: Ē_m Wartungswert [lx], U_o Gleichmäßigkeit, UGR-Grenzwert R_UGL, R_a Farbwiedergabe, "
-      u"Ē_m Wand / Decke / zylindrisch [lx] (Werte für Wand/Decke/Ē_z bei Vorschlagszeilen nach der "
-      u"Regel 5.3.6: Ē_m ≥ 500 → 150/100/150, ≥ 300 → 100/50/100, ≥ 200 → 75/50/50, sonst 50/30/50).")
+      u"Ē_m Wand / Decke / zylindrisch [lx] (0 bzw. – = keine Anforderung), Ref.-Nr. der Normtabelle.")
     w(u"")
 
     w(u"## DIN EN 12464-1:2021, Anforderungszeilen")
     w(u"")
-    w(u"| Status | Schlüssel | Bereich | Sehaufgabe | Ē_m | U_o | R_UGL | R_a | Wand | Decke | Ē_z | verwendet von Raumtyp |")
-    w(u"|---|---|---|---|---|---|---|---|---|---|---|---|")
+    w(u"| Status | Ref.-Nr. | Bereich | Sehaufgabe | Ē_m | U_o | R_UGL | R_a | Wand | Decke | Ē_z | Quelle | Bemerkung | verwendet von Raumtyp |")
+    w(u"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for key, r in sorted(en.items(), key=lambda kv: (kv[1].get("verified", True), kv[1].get("area", u""), kv[0])):
         status = u"geprüft" if r.get("verified", True) else u"☐ offen"
-        w(u"| {} | `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+        w(u"| {} | `{}` | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
             status, _ref(key, r) if r.get("ref") else key, r.get("area", u""), r.get("name", u""),
             _num(r.get("target_em")), _num(r.get("target_u0"), "{:.2f}"), _num(r.get("rug_l")),
             _num(r.get("ra")), _num(r.get("target_em_wall")), _num(r.get("target_em_ceiling")),
-            _num(r.get("target_em_cylindrical")), u"; ".join(used_by.get(key, [])) or u"–"))
+            _num(r.get("target_em_cylindrical")), r.get("checked_against") or u"–",
+            (r.get("remarks") or u"").replace(u"|", u"/") or u"–", u"; ".join(used_by.get(key, [])) or u"–"))
     w(u"")
 
     w(u"## Raumtypen und zugeordnete Zeilen")

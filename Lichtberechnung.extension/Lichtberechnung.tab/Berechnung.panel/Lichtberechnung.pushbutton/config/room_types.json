@@ -5,7 +5,7 @@
       "types": [
         {
           "name": "Unterrichtsräume (Grund- u. weiterführende Schulen)",
-          "target_lux": 300.0,
+          "target_lux": 500.0,
           "calc_height": 0.75,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
@@ -65,7 +65,7 @@
         },
         {
           "name": "Demonstrationstisch",
-          "target_lux": 500.0,
+          "target_lux": 750.0,
           "calc_height": 0.75,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
@@ -95,7 +95,7 @@
         },
         {
           "name": "Zeichensäle (allgemein)",
-          "target_lux": 500.0,
+          "target_lux": 750.0,
           "calc_height": 0.75,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
@@ -309,7 +309,7 @@
           "rho_floor": 0.2,
           "wall_zone": 0.5,
           "standard": "DIN EN 12464-1 (Büros: CAD-Arbeitsplätze)",
-          "en_row": "34.2",
+          "en_row": "BUERO.CAD",
           "asr_row": "4.2",
           "keywords": ["cad"]
         },
@@ -396,7 +396,7 @@
         {
           "name": "Bettenzimmer - Allgemeinbeleuchtung",
           "target_lux": 100.0,
-          "calc_height": 0.75,
+          "calc_height": 0.0,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
           "rho_ceiling": 0.7,
@@ -500,8 +500,8 @@
         },
         {
           "name": "Intensivstation - Allgemeinbeleuchtung",
-          "target_lux": 100.0,
-          "calc_height": 0.75,
+          "target_lux": 300.0,
+          "calc_height": 0.0,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
           "rho_ceiling": 0.7,
@@ -590,7 +590,7 @@
         },
         {
           "name": "Flure (Tag)",
-          "target_lux": 200.0,
+          "target_lux": 100.0,
           "calc_height": 0.0,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
@@ -640,7 +640,7 @@
         },
         {
           "name": "Treppen, Rolltreppen, Fahrbänder",
-          "target_lux": 150.0,
+          "target_lux": 100.0,
           "calc_height": 0.0,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,
@@ -770,7 +770,7 @@
         },
         {
           "name": "Schaltwarten / Leitstände",
-          "target_lux": 500.0,
+          "target_lux": 300.0,
           "calc_height": 0.75,
           "maintenance_factor": 0.8,
           "grid_spacing": 0.5,

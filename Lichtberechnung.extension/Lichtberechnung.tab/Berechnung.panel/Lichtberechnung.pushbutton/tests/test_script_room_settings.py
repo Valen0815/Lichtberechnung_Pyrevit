@@ -258,7 +258,7 @@ class TestBuildSettingsForRoom(unittest.TestCase):
         self.assertEqual(s.norm_table_row, "VERK.FLUR")
         self.assertAlmostEqual(s.calc_height, 0.0)
         self.assertEqual(s.work_posture, "traffic")
-        self.assertFalse(s.requirements_verified)
+        self.assertTrue(s.requirements_verified)
         # Methodenoptionen aus dem Fenster bleiben erhalten
         self.assertAlmostEqual(s.target_patch_size, self.ui.target_patch_size)
         self.assertEqual(s.indirect_method, self.ui.indirect_method)
@@ -357,7 +357,7 @@ class TestCalculateAll(unittest.TestCase):
         self.assertEqual(r_corr.settings.room_type, CORRIDOR)
         self.assertAlmostEqual(r_corr.settings.target_illuminance, 100.0)
         self.assertAlmostEqual(r_corr.evaluation_areas["walls"].target_em, 50.0)
-        self.assertFalse(r_corr.requirements_verified)
+        self.assertTrue(r_corr.requirements_verified)
 
         # Raumtyp am Raum gespeichert, Raum ohne Typ gemeldet
         self.assertEqual(office.saved_subcategory_name, OFFICE)

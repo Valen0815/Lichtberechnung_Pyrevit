@@ -95,10 +95,16 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
   (`"verified": false`); Ergebnisse dieser Räume tragen einen Hinweis.
   Zusätzlich behoben: Unter IronPython wurden die JSON-Tabellen nie geladen
   (`open(..., encoding=)` gibt es in Python 2.7 nicht) → `io.open`.
-- [ ] **2.2a Fachfreigabe Normwerte** (Fachplaner): `PRUEFLISTE_NORMWERTE.md`
-  durchgehen, Werte in `data/requirements_en_12464_1_2021.json` korrigieren,
-  `"verified": true` setzen, Liste mit `python tools/pruefliste_normwerte.py`
-  neu erzeugen.
+- [x] **2.2a Normwerte abgeglichen**: Alle EN-Zeilen gegen zwei Wiedergaben der
+  Normtabellen geprüft (TRILUX Beleuchtungspraxis 09/2022 mit Erlaubnis des DIN,
+  AMEV „Beleuchtung 2023“), Ref.-Nr. der Ausgabe 2021 eingetragen, 63 Zeilen
+  korrigiert bzw. bestätigt (`"verified": true`, Feld `checked_against`).
+  Offen bleiben 6 Zeilen ohne Normwert: Musikübungsräume, Restaurants (Norm
+  nennt keine Beleuchtungsstärke), Versand/Verpackung (Quellen widersprechen
+  sich bei der Decke), Sportstätten Klasse I–III (DIN EN 12193).
+- [ ] **2.2b Fachfreigabe** (Fachplaner): die 6 offenen Zeilen in
+  `PRUEFLISTE_NORMWERTE.md` festlegen; bei Zugriff auf den Normtext
+  Stichproben gegen die Norm selbst.
 - [x] **2.3 Unbekannte Raumnamen**: Passt kein Raumtyp, zeigt die Raumliste
   „Raumtyp fehlt“; der Raum wird bei „Alle berechnen“ übersprungen und
   gemeldet statt still als Unterrichtsraum gerechnet.

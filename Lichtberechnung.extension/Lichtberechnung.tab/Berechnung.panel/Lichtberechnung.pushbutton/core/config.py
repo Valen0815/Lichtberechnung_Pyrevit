@@ -131,7 +131,7 @@ NORM_REQUIREMENTS_EN = _EN_REQ_DATA.get("rows", {
         "target_em": 300.0,
         "target_u0": 0.40,
         "target_em_wall": 100.0,
-        "target_em_ceiling": 50.0,
+        "target_em_ceiling": 75.0,
         "target_em_cylindrical": 100.0,
         "target_u0_wall": 0.10,
         "target_u0_ceiling": 0.10,
