@@ -493,7 +493,8 @@ def _point_at(pts, dist):
         seg = math.hypot(x1 - x0, y1 - y0)
         if seg <= 1e-9:
             continue
-        if run + seg >= dist or i == len(pts) - 2:
+        # Toleranz: liegt dist genau auf einem Knick, gilt immer das ankommende Teilstück (unabhängig von Rundung)
+        if run + seg >= dist - 1e-6 or i == len(pts) - 2:
             t = max(0.0, min(1.0, (dist - run) / seg))
             ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
             if ang > 90.0:
