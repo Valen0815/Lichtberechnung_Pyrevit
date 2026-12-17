@@ -2,7 +2,7 @@
 
 pyRevit-Werkzeug für die punktweise photometrische Beleuchtungsberechnung von
 MEP-Räumen nach DIN EN 12464-1:2021 und ASR A3.4:2023 (EULUMDAT/IES, Indirektanteil,
-UGR, Heatmap, Berechnungsbericht, Ergebnisse als Raumparameter).
+UGR, Grundrissgrafiken (Falschfarben, Isolinien, Wertegrafik), Berechnungsbericht, Ergebnisse als Raumparameter).
 
 Getestet für Revit 2025 mit pyRevit 6.4 (IronPython 2.7).
 

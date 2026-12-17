@@ -296,9 +296,14 @@ SINGLE_ROOM_HTML_TEMPLATE = u"""<!DOCTYPE html>
 
     {norm_areas_table_html}
 
-    <div class="section-title">Grafische Auswertung (Heatmap)</div>
+    <div class="section-title">Grafische Auswertung: Falschfarben mit Isolinien</div>
     <div class="heatmap-box">
         {svg_content}
+    </div>
+
+    <div class="section-title">Wertegrafik: Beleuchtungsstärke an den Rechenpunkten</div>
+    <div class="heatmap-box">
+        {svg_values_content}
     </div>
 
     <div class="section-title">Erkannte Leuchten ({lums_count} Stück)</div>
@@ -596,7 +601,7 @@ ROOM_DETAIL_PAGE_HTML_TEMPLATE = u"""
                 </div>
             </div>
 
-            <div class="section-title">Photometrische Heatmap (Falschfarben)</div>
+            <div class="section-title">Falschfarben mit Isolinien (Nutzebene)</div>
             <div class="heatmap-box" style="margin-bottom: 8px;">
                 {svg_content}
             </div>
@@ -622,6 +627,33 @@ ROOM_DETAIL_PAGE_HTML_TEMPLATE = u"""
 
             <div class="disclaimer-box" style="font-size:9.5px; padding:6px 10px; margin-top:2px;">
                 <strong>Berechnungsgrundlage (DIN EN 12464-1):</strong> Direktanteil nach Abstandsgesetz; Raumreflexionen nach LiTG / CIE 52 Split-Flux-Verfahren; Wartungsfaktor MF = {mf:.2f}. Blendung (UGR), Farbwiedergabe (Ra/CRI) und CCT sind gesondert aus Datenblättern nachzuweisen.
+            </div>
+
+            <div class="page-footer">
+                <span>Photometrischer Beleuchtungsnachweis — {room_name} (Nr. {room_num}) | {project_name}</span>
+                <span>Seite {page_num} von {TOTAL_PAGES}</span>
+            </div>
+        </div>
+        """
+
+
+ROOM_VALUES_PAGE_HTML_TEMPLATE = u"""
+        <div class="report-page">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <span class="page-doc-badge">Wertegrafik</span>
+                    <div class="page-doc-title">Raum {room_num}: {room_name}</div>
+                </div>
+                <div class="badge {status_class}">{status_label}</div>
+            </div>
+
+            <div class="section-title">Beleuchtungsstärke an den Rechenpunkten (Nutzebene {calc_h:.2f} m)</div>
+            <div class="heatmap-box plan-large" style="margin-bottom: 8px;">
+                {svg_values}
+            </div>
+
+            <div class="disclaimer-box" style="font-size:9.5px; padding:6px 10px; margin-top:2px;">
+                Werte in lx, Wartungswert (MF = {mf:.2f}). Blau umrandet: Emin, rot umrandet: Emax. Die Farbtönung entspricht den Stufen der Falschfarbendarstellung; gestrichelt: Leuchten.
             </div>
 
             <div class="page-footer">
@@ -1036,18 +1068,21 @@ MULTI_ROOM_HTML_TEMPLATE = u"""<!DOCTYPE html>
         font-size: 9.5px;
     }}
     .heatmap-box {{
-        background: #1e1e24;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
         border-radius: 6px;
-        padding: 6px;
+        padding: 4px;
         display: flex;
         justify-content: center;
         align-items: center;
     }}
     .heatmap-box svg {{
         max-width: 100%;
-        max-height: 290px;
         max-height: 245px;
         height: auto;
+    }}
+    .heatmap-box.plan-large svg {{
+        max-height: 780px;
     }}
     .disclaimer-box {{
         background: #f8fafc;

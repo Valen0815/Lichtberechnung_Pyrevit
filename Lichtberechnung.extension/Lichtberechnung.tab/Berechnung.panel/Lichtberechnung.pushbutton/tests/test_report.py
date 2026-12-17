@@ -37,8 +37,9 @@ class TestReport(unittest.TestCase):
         svg = generate_svg_heatmap(self.result, width=800, height=600)
         self.assertIn("<svg", svg)
         self.assertIn("</svg>", svg)
-        self.assertIn("circle", svg)
-        self.assertIn("Mittelwert Em", svg)
+        self.assertIn("Falschfarben mit Isolinien", svg)
+        self.assertIn("Beleuchtungsstärke [lx]", svg)
+        self.assertIn("U0 = Emin/Em", svg)
 
     def test_format_luminaire_label(self):
         from core.report import format_luminaire_label
@@ -65,8 +66,8 @@ class TestReport(unittest.TestCase):
         ]
         result = LightingEngine.calculate(room, lums, self.settings)
         svg = generate_svg_heatmap(result)
-        # All 3 luminaires must show label "L2"
-        self.assertEqual(svg.count(">L2</text>"), 3)
+        # All 3 luminaires must show label "L2" (Text mit weißem Rand: Rand + Schrift je Leuchte)
+        self.assertEqual(svg.count('fill="#111827">L2</text>'), 3)
         self.assertNotIn(">L1</text>", svg)
         self.assertNotIn(">L3</text>", svg)
 
@@ -75,9 +76,10 @@ class TestReport(unittest.TestCase):
         self.assertIn("<!DOCTYPE html>", html)
         self.assertIn("Photometrischer Beleuchtungsnachweis", html)
         self.assertIn("Büro 101", html)
-        self.assertIn("Em:", html)
-        self.assertIn("U0:", html)
+        self.assertIn("U0 = Emin/Em", html)
         self.assertIn("<svg", html)
+        self.assertIn("Falschfarben mit Isolinien", html)
+        self.assertIn("Wertegrafik", html)
         self.assertIn("Deklaration der Berechnungsgrundlagen", html)
         self.assertNotIn("pyRevit Light Engine", html)
         self.assertNotIn("Revit 2023", html)
@@ -177,10 +179,11 @@ class TestReport(unittest.TestCase):
             self.assertIn("Anhang: Leuchten-Datenblätter", html)
 
             # Check cover page has no page number printed
-            # Check pagination structure: Cover (1), TOC (2), Overview (3), Rooms (4, 5), Datasheet (6) -> 6 pages
-            self.assertEqual(page_info["total_pages"], 6)
+            # Check pagination structure: Cover (1), TOC (2), Overview (3), Rooms je 2 Seiten (4-7), Datasheet (8)
+            self.assertEqual(page_info["total_pages"], 8)
             self.assertEqual(page_info["rooms_start_page"], 4)
-            self.assertEqual(page_info["datasheet_start_page"], 6)
+            self.assertEqual(page_info["datasheet_start_page"], 8)
+            self.assertIn("Wertegrafik", html)
 
         finally:
             if os.path.exists(dummy_ds):
@@ -276,7 +279,7 @@ class TestReport(unittest.TestCase):
         self.assertEqual(page_info["total_rooms"], 91)
         self.assertEqual(page_info["overview_pages_count"], 6)
         self.assertEqual(page_info["rooms_start_page"], 9)
-        self.assertEqual(page_info["total_pages"], 99)
+        self.assertEqual(page_info["total_pages"], 190)   # 8 + 91 Räume x 2 Seiten (Wertegrafik)
         self.assertIn("Detaillierte Einzelnachweise aller 91 Räume", html)
         self.assertIn("Teil 1/6", html)
         self.assertIn("Teil 6/6", html)

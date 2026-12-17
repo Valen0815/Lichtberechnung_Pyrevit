@@ -17,6 +17,7 @@ import base64
 import tempfile
 
 from .status import all_requirements_met, failed_checks, improvement_hints
+from .plan_graphics import generate_plan_svg, MODE_FALSECOLOR, MODE_VALUES
 from .templates import (
     NORM_AREAS_TABLE_TEMPLATE,
     SINGLE_ROOM_HTML_TEMPLATE,
@@ -26,6 +27,7 @@ from .templates import (
     TOC_PAGE_HTML_TEMPLATE,
     OVERVIEW_PAGE_HTML_TEMPLATE,
     ROOM_DETAIL_PAGE_HTML_TEMPLATE,
+    ROOM_VALUES_PAGE_HTML_TEMPLATE,
     IMAGE_DATASHEET_PAGE_HTML_TEMPLATE,
     MULTI_ROOM_HTML_TEMPLATE,
 )
@@ -217,262 +219,14 @@ def luminaire_outline_svg(lum, sx, sy, scale, flip_x=False, flip_y=False, rotati
             + u'" fill="#fdf6e3" fill-opacity="0.9" stroke="#f39c12" stroke-width="1.5"/>')
 
 
-def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=None, flip_x=None, flip_y=None, room_geometry=None):
+def generate_svg_heatmap(result, width=700, height=520, margin=50, rotation_deg=None, flip_x=None, flip_y=None,
+                         room_geometry=None, mode=MODE_FALSECOLOR, uid=None):
     """
-    Generates a high-quality SVG graphic representing the room boundary,
-    inner holes, luminaire positions and orientations, and calculation point heatmap.
-    Supports arbitrary view rotation (0, 90, 180, 270 deg) and mirroring (horizontal/vertical).
-
-    :param result: CalculationResult instance
-    :param width: SVG canvas width in px
-    :param height: SVG canvas height in px
-    :param margin: margin in px
-    :param rotation_deg: optional override for rotation angle in degrees
-    :param flip_x: optional override for horizontal mirroring
-    :param flip_y: optional override for vertical mirroring
-    :return: SVG XML string
+    Grundrissgrafik der Nutzebene (core/plan_graphics.py): standardmäßig Falschfarben mit Isolinien,
+    mit mode="values" die Wertegrafik, mit mode="isolines" nur Isolinien.
     """
-    if rotation_deg is None:
-        rotation_deg = getattr(result, "view_rotation_deg", 0) or 0
-    if flip_x is None:
-        flip_x = getattr(result, "view_flip_h", False) or False
-    if flip_y is None:
-        flip_y = getattr(result, "view_flip_v", False) or False
-
-    rotation_deg = int(rotation_deg) % 360
-    flip_x = bool(flip_x)
-    flip_y = bool(flip_y)
-
-    # Compute raw centroid from original points/luminaires
-    if result.points:
-        raw_xs = [p.x for p in result.points]
-        raw_ys = [p.y for p in result.points]
-    elif result.luminaires:
-        raw_xs = [l.x for l in result.luminaires]
-        raw_ys = [l.y for l in result.luminaires]
-    else:
-        raw_xs = [0.0, 10.0]
-        raw_ys = [0.0, 10.0]
-
-    cx = (min(raw_xs) + max(raw_xs)) * 0.5
-    cy = (min(raw_ys) + max(raw_ys)) * 0.5
-
-    rad = math.radians(float(rotation_deg))
-    cos_a = math.cos(rad)
-    sin_a = math.sin(rad)
-
-    def transform_coords(x, y):
-        dx = x - cx
-        dy = y - cy
-        if flip_x:
-            dx = -dx
-        if flip_y:
-            dy = -dy
-        if abs(rotation_deg) > 1e-4:
-            rx = dx * cos_a - dy * sin_a
-            ry = dx * sin_a + dy * cos_a
-        else:
-            rx = dx
-            ry = dy
-        return cx + rx, cy + ry
-
-    trans_pts = []
-    for pt in result.points:
-        tx, ty = transform_coords(pt.x, pt.y)
-        trans_pts.append((tx, ty, pt))
-
-    trans_lums = []
-    for idx, lum in enumerate(result.luminaires):
-        lx, ly = transform_coords(lum.x, lum.y)
-        l_rot = lum.rotation
-        if flip_x:
-            l_rot = (180.0 - l_rot) % 360.0
-        if flip_y:
-            l_rot = (-l_rot) % 360.0
-        l_rot = (l_rot + rotation_deg) % 360.0
-        trans_lums.append((lx, ly, l_rot, lum, idx))
-
-    all_tx = [tp[0] for tp in trans_pts] + [tl[0] for tl in trans_lums]
-    all_ty = [tp[1] for tp in trans_pts] + [tl[1] for tl in trans_lums]
-    if not all_tx:
-        all_tx = [0.0, 10.0]
-        all_ty = [0.0, 10.0]
-
-    min_x, max_x = min(all_tx), max(all_tx)
-    min_y, max_y = min(all_ty), max(all_ty)
-
-    span_x = max(1.0, max_x - min_x)
-    span_y = max(1.0, max_y - min_y)
-
-    bbox_pad_x = span_x * 0.08
-    bbox_pad_y = span_y * 0.08
-    min_x -= bbox_pad_x
-    max_x += bbox_pad_x
-    min_y -= bbox_pad_y
-    max_y += bbox_pad_y
-    span_x = max_x - min_x
-    span_y = max_y - min_y
-
-    plot_w = width - 2 * margin
-    plot_h = height - 2 * margin - 50
-
-    scale_x = plot_w / span_x
-    scale_y = plot_h / span_y
-    scale = min(scale_x, scale_y)
-
-    offset_x = margin + (plot_w - span_x * scale) * 0.5
-    offset_y = margin + (plot_h - span_y * scale) * 0.5
-
-    def to_svg_x(tx):
-        return offset_x + (tx - min_x) * scale
-
-    def to_svg_y(ty):
-        return offset_y + (max_y - ty) * scale
-
-    # Cell radius for grid points
-    grid_spacing = result.settings.grid_spacing
-    pt_radius = max(3.0, (grid_spacing * scale) * 0.46)
-
-    svg_parts = []
-    svg_parts.append(
-        u'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {} {}" '
-        u'style="background-color:#1e1e24; font-family:Segoe UI, sans-serif; border-radius:8px;">'.format(width, height)
-    )
-
-    # Defs: filters, gradients
-    svg_parts.append(u'''<defs>
-        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-        <linearGradient id="legendGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#0f205a" />
-            <stop offset="25%" stop-color="#00b4d8" />
-            <stop offset="50%" stop-color="#2ecc71" />
-            <stop offset="75%" stop-color="#f1c40f" />
-            <stop offset="100%" stop-color="#e74c3c" />
-        </linearGradient>
-    </defs>''')
-
-    # Optional rotation indicator label in top-left
-    if rotation_deg != 0 or flip_x or flip_y:
-        info_tags = [u"{}°".format(rotation_deg)]
-        if flip_x:
-            info_tags.append(u"H-gespiegelt")
-        if flip_y:
-            info_tags.append(u"V-gespiegelt")
-        svg_parts.append(
-            u'<text x="{}" y="25" fill="#64748b" font-size="11" font-weight="600">Ansicht: {}</text>'.format(
-                margin, u", ".join(info_tags)
-            )
-        )
-
-    # Grid Points Heatmap
-    e_min = result.emin
-    e_max = max(e_min + 1.0, result.emax)
-    target = result.settings.target_illuminance
-
-    for tx, ty, pt in trans_pts:
-        if not pt.is_inside:
-            continue
-        sx = to_svg_x(tx)
-        sy = to_svg_y(ty)
-        color = get_lux_color(pt.illuminance, e_min, e_max, target)
-        svg_parts.append(
-            u'<circle cx="{:.1f}" cy="{:.1f}" r="{:.1f}" fill="{}" opacity="0.85">'
-            u'<title>Point ({:.2f}, {:.2f})m : {:.1f} lx</title>'
-            u'</circle>'.format(sx, sy, pt_radius, color, pt.x, pt.y, pt.illuminance)
-        )
-
-    # Luminaires
-    geom = room_geometry or getattr(result, "geometry", None) or getattr(result, "room_geometry", None)
-    floor_z = getattr(geom, "level_elevation", 0.0) if geom else getattr(result, "level_elevation", 0.0)
-    r_bbox = getattr(geom, "bounding_box", None) if geom else getattr(result, "bounding_box", None)
-    r_min_x = r_bbox[0] if r_bbox else 0.0
-    r_min_y = r_bbox[1] if r_bbox else 0.0
-
-    for lx, ly, rot, lum, idx in trans_lums:
-        rel_lx = lum.x - r_min_x
-        rel_ly = lum.y - r_min_y
-        rel_lz = lum.z - floor_z
-        sx = to_svg_x(lx)
-        sy = to_svg_y(ly)
-        rot_rad = math.radians(rot)
-        # Orientation tick
-        dx = math.cos(rot_rad) * 12.0
-        dy = -math.sin(rot_rad) * 12.0  # invert Y for SVG
-
-        lum_label = format_luminaire_label(lum, idx)
-
-        # Umriss der leuchtenden Fläche in gerechneter Ausrichtung; ohne Abmessungen Richtungsstrich
-        outline = luminaire_outline_svg(lum, sx, sy, scale, flip_x, flip_y, rotation_deg)
-        if outline:
-            svg_parts.append(outline)
-            tick = u''
-        else:
-            tick = (u'<line x1="0" y1="0" x2="{:.1f}" y2="{:.1f}" stroke="#ffffff" stroke-width="2.5" '
-                    u'stroke-linecap="round"/>').format(dx, dy)
-
-        # Luminaire marker
-        svg_parts.append(
-            (u'<g transform="translate({:.1f},{:.1f})">'
-             u'<circle cx="0" cy="0" r="7" fill="#f39c12" stroke="#ffffff" stroke-width="1.8" filter="url(#glow)"/>'
-             u'{}'
-             u'<circle cx="0" cy="0" r="2.5" fill="#ffffff"/>'
-             u'<text x="9" y="-9" fill="#f1c40f" font-size="11" font-weight="bold">{}</text>'
-             u'<title>Leuchte #{:02d}: {} ({}) | Raum: X={:.2f}m, Y={:.2f}m, h={:.2f}m | rot={:.0f}°</title>'
-             u'</g>').format(sx, sy, tick, lum_label, idx + 1, lum.type_name, getattr(lum, "family_name", u""), rel_lx, rel_ly, rel_lz, rot)
-        )
-
-    # Legend Bar at bottom
-    leg_x = margin + 40
-    leg_y = height - 42
-    leg_w = width - 2 * margin - 80
-    leg_h = 14
-
-    svg_parts.append(u'<g class="legend">')
-    svg_parts.append(
-        u'<rect x="{}" y="{}" width="{}" height="{}" rx="4" fill="url(#legendGrad)" stroke="#444" stroke-width="1"/>'.format(
-            leg_x, leg_y, leg_w, leg_h
-        )
-    )
-    # Legend labels
-    svg_parts.append(
-        u'<text x="{}" y="{}" fill="#ccc" font-size="11" text-anchor="start">Min: {:.0f} lx</text>'.format(
-            leg_x, leg_y + leg_h + 15, e_min
-        )
-    )
-    svg_parts.append(
-        u'<text x="{}" y="{}" fill="#2ecc71" font-size="11" font-weight="bold" text-anchor="middle">Mittelwert Em: {:.0f} lx</text>'.format(
-            leg_x + leg_w * 0.5, leg_y + leg_h + 15, result.em
-        )
-    )
-    svg_parts.append(
-        u'<text x="{}" y="{}" fill="#ccc" font-size="11" text-anchor="end">Max: {:.0f} lx</text>'.format(
-            leg_x + leg_w, leg_y + leg_h + 15, e_max
-        )
-    )
-    svg_parts.append(u'</g>')
-
-    # Metric Badges top-right
-    badge_x = width - 160
-    badge_y = 16
-    status_ok = all_requirements_met(result)
-    status_color = "#2ecc71" if status_ok else "#e74c3c"
-    status_text = u"ERFÜLLT" if status_ok else u"NICHT ERFÜLLT"
-
-    svg_parts.append(
-        u'<g transform="translate({}, {})">'
-        u'<rect x="0" y="0" width="145" height="65" rx="6" fill="#121216" opacity="0.9" stroke="{}" stroke-width="1.5"/>'
-        u'<text x="10" y="18" fill="#aaa" font-size="10">SOLL: {:.0f} lx ({})</text>'
-        u'<text x="10" y="36" fill="#fff" font-size="13" font-weight="bold">Em: {:.1f} lx</text>'
-        u'<text x="10" y="52" fill="#aaa" font-size="10">U0: {:.2f} | </text>'
-        u'<text x="65" y="52" fill="{}" font-size="10" font-weight="bold">{}</text>'
-        u'</g>'.format(badge_x, badge_y, status_color, target, status_text, result.em, result.u0, status_color, status_text)
-    )
-
-    svg_parts.append(u'</svg>')
-    return u"".join(svg_parts)
+    return generate_plan_svg(result, mode=mode, width=width, height=height, room_geometry=room_geometry,
+                             uid=uid, rotation_deg=rotation_deg, flip_x=flip_x, flip_y=flip_y)
 
 
 def find_pdf_export_browser():
@@ -679,6 +433,7 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
     r_min_y = r_bbox[1] if r_bbox else 0.0
 
     svg_content = generate_svg_heatmap(result, width=780, height=520, room_geometry=geom)
+    svg_values_content = generate_svg_heatmap(result, width=780, height=520, room_geometry=geom, mode=MODE_VALUES)
 
     target = result.settings.target_illuminance if result.settings else 500.0
     target_u0 = getattr(result.settings, "target_u0", 0.40) or 0.40
@@ -966,6 +721,7 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
         percent_below=result.percent_below_target,
         lums_count=len(result.luminaires),
         svg_content=svg_content,
+        svg_values_content=svg_values_content,
         luminaires_table=u"".join(luminaires_rows)
     )
 
@@ -978,14 +734,15 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
 
 def generate_multi_room_html_report(room_results, project_info=None, cover_image_path=None,
                                     luminaire_datasheets=None, cover_3d_view_name=None,
-                                    output_path=None):
+                                    output_path=None, include_value_plan=True):
     """
     Generates a unified, multi-page DIN A4 calculation report for all rooms.
     Structure:
     - Page 1: Deckblatt (Cover Page) with 3D model perspective, project metadata, standards compliance badge (NO page number)
     - Page 2: Inhaltsverzeichnis (TOC) with accurate page numbers & executive summary KPI cards
     - Page 3..: Multi-Room Gesamtübersichtstabelle (Soll-Ist-Vergleich)
-    - Subsequent pages: 1 page per calculated room (KPIs, Heatmap SVG, Leuchtentabelle, normative declaration)
+    - Subsequent pages: per calculated room 1 page (KPIs, Falschfarben, Leuchtentabelle, normative declaration)
+      plus 1 page Wertegrafik if include_value_plan
     - Appendix: Luminaire datasheets (images embedded directly, PDF datasheets prepared for merging)
     - Accurate page numbering on all pages except cover.
 
@@ -1047,7 +804,8 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
     overview_pages_count = max(1, int(math.ceil(float(total_rooms) / float(rooms_per_overview_page))))
 
     rooms_start_page = 3 + overview_pages_count
-    room_pages_count = total_rooms  # 1 page per room
+    pages_per_room = 2 if include_value_plan else 1
+    room_pages_count = total_rooms * pages_per_room
 
     datasheet_start_page = rooms_start_page + room_pages_count
     current_ds_page = datasheet_start_page
@@ -1124,7 +882,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
     toc_rooms_html = []
     if len(room_results) <= 12:
         for idx, r in enumerate(room_results):
-            r_page = rooms_start_page + idx
+            r_page = rooms_start_page + idx * pages_per_room
             r_name = getattr(r, "room_name", u"Raum")
             r_num = getattr(r, "room_number", u"")
             r_em = getattr(r, "em", 0.0)
@@ -1139,7 +897,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
             </div>
             """.format(sym=status_sym, num=h(r_num), name=h(r_name), em=r_em, target=r_target, page=r_page))
     else:
-        rooms_end_page = rooms_start_page + len(room_results) - 1
+        rooms_end_page = rooms_start_page + room_pages_count - 1
         toc_rooms_html.append(u"""
         <div class="toc-item toc-subitem" style="font-style: italic; color: #475569;">
             <span class="toc-bullet">&#9679;</span>
@@ -1263,7 +1021,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
     # 4. ROOM DETAIL PAGES (1 Page per room)
     room_detail_pages = []
     for idx, r in enumerate(room_results):
-        page_num = rooms_start_page + idx
+        page_num = rooms_start_page + idx * pages_per_room
         geom = getattr(r, "geometry", None) or getattr(r, "room_geometry", None)
         floor_z = getattr(geom, "level_elevation", 0.0) if geom else getattr(r, "level_elevation", 0.0)
         r_h = getattr(geom, "height", None) or getattr(r, "room_height", 2.80)
@@ -1275,7 +1033,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
         r_min_x = r_bbox[0] if r_bbox else 0.0
         r_min_y = r_bbox[1] if r_bbox else 0.0
 
-        svg_content = generate_svg_heatmap(r, width=700, height=340, room_geometry=geom)
+        svg_content = generate_svg_heatmap(r, width=780, height=380, room_geometry=geom, uid=u"m{}".format(idx))
 
         is_met = all_requirements_met(r)
         status_class = "met" if is_met else "not-met"
@@ -1337,6 +1095,20 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
             page_num=page_num,
             TOTAL_PAGES=TOTAL_PAGES
         ))
+        if include_value_plan:
+            room_detail_pages.append(ROOM_VALUES_PAGE_HTML_TEMPLATE.format(
+                room_num=h(getattr(r, "room_number", u"")),
+                room_name=h(getattr(r, "room_name", u"")),
+                status_class=status_class,
+                status_label=status_label,
+                calc_h=float(getattr(cs, "calc_height", 0.75) or 0.75),
+                mf=float(getattr(cs, "maintenance_factor", 0.80) or 0.80),
+                svg_values=generate_svg_heatmap(r, width=780, height=760, room_geometry=geom, mode=MODE_VALUES,
+                                                uid=u"m{}".format(idx)),
+                project_name=h(proj_name),
+                page_num=page_num + 1,
+                TOTAL_PAGES=TOTAL_PAGES
+            ))
 
     # 5. APPENDIX: IMAGE DATASHEETS (Rendered directly in HTML)
     image_datasheet_pages = []
@@ -1390,7 +1162,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
 
 def export_multi_room_pdf(room_results, project_info=None, cover_image_path=None,
                           luminaire_datasheets=None, cover_3d_view_name=None,
-                          pdf_path=None, timeout=60):
+                          pdf_path=None, timeout=60, include_value_plan=True):
     """
     Exports a complete multi-room calculation documentation as a unified DIN A4 PDF.
     Includes:
@@ -1418,7 +1190,8 @@ def export_multi_room_pdf(room_results, project_info=None, cover_image_path=None
         cover_image_path=cover_image_path,
         luminaire_datasheets=luminaire_datasheets,
         cover_3d_view_name=cover_3d_view_name,
-        output_path=tmp_html_path
+        output_path=tmp_html_path,
+        include_value_plan=include_value_plan
     )
 
     # 2. Convert main HTML report to PDF

@@ -29,5 +29,7 @@
     "Deckenhöhe",
     "LB_Deckenhoehe"
   ],
-  "ceiling_from_model": true
+  "ceiling_from_model": true,
+  "_hinweis_bericht": "report_value_plan: im Gesamtbericht je Raum eine zusätzliche Seite mit der Wertegrafik (Beleuchtungsstärke an jedem Rechenpunkt). false = nur Falschfarben mit Isolinien auf der Raumseite.",
+  "report_value_plan": true
 }

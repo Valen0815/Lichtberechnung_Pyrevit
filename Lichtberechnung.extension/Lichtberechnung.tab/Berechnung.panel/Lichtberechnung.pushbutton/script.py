@@ -604,6 +604,8 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.BtnShowRoomInModelHeatmap.Click += self.OnShowRoomInModelClick
         if hasattr(self, "BtnRefreshAndRecalc") and self.BtnRefreshAndRecalc:
             self.BtnRefreshAndRecalc.Click += self.OnRefreshAndRecalcClick
+        if hasattr(self, "CboPlanView") and self.CboPlanView:
+            self.CboPlanView.SelectionChanged += self.OnPlanViewChanged
         if hasattr(self, "BtnReloadModel") and self.BtnReloadModel:
             self.BtnReloadModel.Click += self.OnReloadModelClick
         if hasattr(self, "BtnCalculateChanged") and self.BtnCalculateChanged:
@@ -2407,17 +2409,34 @@ class LichtberechnungWindow(forms.WPFWindow):
             # Store for later rendering when tab becomes active
             self._pending_heatmap_result = result
 
+    _PLAN_MODES = ("falsecolor", "isolines", "values")
+
+    def current_plan_mode(self):
+        try:
+            idx = int(self.CboPlanView.SelectedIndex)
+        except Exception:
+            idx = 0
+        return self._PLAN_MODES[idx] if 0 <= idx < len(self._PLAN_MODES) else "falsecolor"
+
+    def OnPlanViewChanged(self, sender, args):
+        """Andere Grundrissdarstellung gewählt: Grafik des aktiven Raums neu zeichnen."""
+        self._last_rendered_result_id = None
+        vm = getattr(self, "active_room_vm", None)
+        if vm is not None and getattr(vm, "result", None) is not None:
+            self._render_heatmap_to_browser(vm.result)
+
     def _render_heatmap_to_browser(self, result):
         """Renders the heatmap SVG to a temp HTML file and navigates the WebBrowser to it."""
         if result is None:
             return
-        if getattr(self, "_last_rendered_result_id", None) == id(result):
+        mode = self.current_plan_mode()
+        if getattr(self, "_last_rendered_result_id", None) == (id(result), mode):
             return
-        self._last_rendered_result_id = id(result)
+        self._last_rendered_result_id = (id(result), mode)
 
         try:
             geom = getattr(self.active_room_vm, "geometry", None) if self.active_room_vm else getattr(result, "geometry", None)
-            svg = generate_svg_heatmap(result, width=720, height=480, room_geometry=geom)
+            svg = generate_svg_heatmap(result, width=820, height=540, room_geometry=geom, mode=mode)
             html = u"""<!DOCTYPE html>
 <html>
 <head>
@@ -2429,7 +2448,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             padding: 0;
             width: 100%;
             height: 100%;
-            background-color: #1e1e24;
+            background-color: #ffffff;
             overflow: hidden;
             display: flex;
             align-items: center;
@@ -2566,7 +2585,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.TxtResultNormDetail.Text = u"Regelwerk: DIN EN 12464-1"
         self._pending_heatmap_result = None
         try:
-            empty_html = u"<html><head><meta http-equiv='X-UA-Compatible' content='IE=edge'/></head><body style='background:#1e1e24;'></body></html>"
+            empty_html = u"<html><head><meta http-equiv='X-UA-Compatible' content='IE=edge'/></head><body style='background:#ffffff;'></body></html>"
             self.WebHeatmap.NavigateToString(empty_html)
         except Exception:
             pass
@@ -3504,7 +3523,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                     cover_image_path=cover_img_path,
                     luminaire_datasheets=self.resolved_datasheet_mapping(),
                     cover_3d_view_name=cover_view_name,
-                    pdf_path=pdf_file
+                    pdf_path=pdf_file,
+                    include_value_plan=bool(self.tool_settings.get("report_value_plan", True))
                 )
                 self.TxtStatus.Text = u"Gesamt-PDF erfolgreich exportiert: {}".format(os.path.basename(out_pdf))
                 os.startfile(out_pdf)
@@ -3516,7 +3536,8 @@ class LichtberechnungWindow(forms.WPFWindow):
                     cover_image_path=cover_img_path,
                     luminaire_datasheets=self.resolved_datasheet_mapping(),
                     cover_3d_view_name=cover_view_name,
-                    output_path=html_file
+                    output_path=html_file,
+                    include_value_plan=bool(self.tool_settings.get("report_value_plan", True))
                 )
                 self.TxtStatus.Text = u"Gesamtdokumentation exportiert: {}".format(os.path.basename(html_file))
                 os.startfile(html_file)

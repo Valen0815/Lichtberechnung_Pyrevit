@@ -191,6 +191,12 @@ Laufzeit (CPython, ohne Revit; IronPython in Revit vermutlich 2–5× langsamer)
 - [ ] **5.1 Bericht an einem Echtprojekt prüfen**: Vollständigkeit für die
   Prüfung (Leuchtendaten, Wartungsfaktor-Herleitung, Raumdaten, Normbezug,
   Abweichungen), Layout und Deckblatt.
+- [x] **5.2 Grundrissgrafiken der Nutzebene**: Falschfarben mit beschrifteten
+  Isolinien und Soll-Isolinie, reine Isoliniendarstellung, Wertegrafik mit den
+  Werten an den Rechenpunkten (Emin/Emax markiert). Leuchten in wahrer Größe,
+  Achsen in m, Legende mit Em/Emin/Emax/U0. Im Fenster umschaltbar, im
+  Einzelbericht beide Grafiken, im Gesamtbericht je Raum eine zusätzliche Seite
+  „Wertegrafik“ (abschaltbar über `report_value_plan` in `settings.json`).
 
 ---
 

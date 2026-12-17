@@ -816,7 +816,14 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Falschfarbendarstellung der Nutzebene" FontWeight="SemiBold" FontSize="12" Foreground="#475569" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Grundriss Nutzebene:" FontWeight="SemiBold" FontSize="12" Foreground="#475569" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="CboPlanView" Width="200" FontSize="12" SelectedIndex="0" ToolTip="Darstellung der Nutzebene: Falschfarben mit Isolinien, nur Isolinien oder Werte an den Rechenpunkten">
+                                        <ComboBoxItem Content="Falschfarben mit Isolinien"/>
+                                        <ComboBoxItem Content="Isolinien"/>
+                                        <ComboBoxItem Content="Wertegrafik (Werte in lx)"/>
+                                    </ComboBox>
+                                </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button x:Name="BtnRefreshAndRecalc" Content="⟳ Aktualisieren &amp; neu berechnen" Style="{StaticResource ToolButton}" Margin="0,0,12,0" ToolTip="Liest geänderte Höhen, Positionen oder Leuchten dieses Raums aus Revit und berechnet sofort neu"/>
                                     <TextBlock Text="Bericht Raum:" FontSize="11" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -827,7 +834,7 @@
                         </Border>
 
                         <!-- HEATMAP CONTAINER -->
-                        <Border Grid.Row="2" Background="#1E1E24" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                        <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                             <WebBrowser x:Name="WebHeatmap"/>
                         </Border>
                     </Grid>

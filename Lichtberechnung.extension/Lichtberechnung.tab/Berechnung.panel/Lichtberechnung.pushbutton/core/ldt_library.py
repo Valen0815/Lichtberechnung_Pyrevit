@@ -47,6 +47,8 @@ DEFAULT_SETTINGS = {
     # Deckenhöhe: Raumparameter (erster gefüllter) und Suche in Decken/Rohdecken des Modells und der Verknüpfungen
     "ceiling_height_parameters": [u"Lichte Raumhöhe", u"Deckenhöhe", u"LB_Deckenhoehe"],
     "ceiling_from_model": True,
+    # Gesamtbericht: je Raum eine zusätzliche Seite mit der Wertegrafik
+    "report_value_plan": True,
 }
 
 
@@ -81,6 +83,7 @@ def load_tool_settings(tool_dir):
     settings["result_parameters"] = normalize_parameter_mapping(settings.get("result_parameters"))
     settings["write_results_after_calculation"] = bool(settings.get("write_results_after_calculation"))
     settings["light_point_from_geometry"] = bool(settings.get("light_point_from_geometry", True))
+    settings["report_value_plan"] = bool(settings.get("report_value_plan", True))
     return settings
 
 
