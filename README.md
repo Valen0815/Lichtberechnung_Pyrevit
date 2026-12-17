@@ -48,6 +48,8 @@ von GitHub geladenen ZIP, aus dem Archiv. Fehlt beides, erscheint „Kennung unb
     Leuchtenhöhe laut LDT. Die Pendellänge kommt aus `pendant_length_parameters`
     (Standard: „Abstand zw. Leuchte u. Decke“, „Pendellänge“, „Abhängehöhe“,
     `LB_Pendellaenge`); ohne Parameter gilt die Unterkante der Familie.
+  - Gemessen wird nur der Leuchtenkörper (Volumenkörper der Familie); eine in
+    der Familie integrierte Lichtquelle (Lichtkegel) und Linien zählen nicht.
   - `light_point_from_geometry: false` rechnet ab dem Einfügepunkt.
 
   Die Leuchtentabelle zeigt Lichtpunkt und Einfügepunkt; der Tooltip nennt die Regel.

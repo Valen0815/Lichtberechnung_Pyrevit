@@ -37,6 +37,92 @@ PHOTOMETRIC_PARAM_NAMES = [
 ]
 
 
+LIGHT_SOURCE_CATEGORY_NAMES = (u"lichtquelle", u"lichtquellen", u"light source", u"light sources")
+
+
+def geometry_extents(geo, is_excluded=None, _depth=0):
+    """
+    Ausdehnung (min_x, min_y, min_z, max_x, max_y, max_z) in Fuß der Körpergeometrie einer Familie:
+    nur Volumenkörper mit Volumen und Netze. Linien, Punkte, leere Körper und alles, was
+    is_excluded(obj) als auszuschließen meldet (die in Leuchtenfamilien integrierte Lichtquelle),
+    bleiben außen vor. Duck-Typing statt Revit-Typen, damit die Funktion ohne Revit testbar ist.
+    Gibt None zurück, wenn kein Körper gefunden wurde.
+    """
+    if geo is None or _depth > 8:
+        return None
+    lo = [None, None, None]
+    hi = [None, None, None]
+
+    def _add(p):
+        for i, v in enumerate((p.X, p.Y, p.Z)):
+            v = float(v)
+            if lo[i] is None or v < lo[i]:
+                lo[i] = v
+            if hi[i] is None or v > hi[i]:
+                hi[i] = v
+
+    for g in geo:
+        if g is None:
+            continue
+        try:
+            if is_excluded is not None and is_excluded(g):
+                continue
+        except Exception:
+            pass
+        try:
+            if hasattr(g, "GetInstanceGeometry"):
+                sub = geometry_extents(g.GetInstanceGeometry(), is_excluded, _depth + 1)
+                if sub is not None:
+                    _add(_Pt(sub[0], sub[1], sub[2]))
+                    _add(_Pt(sub[3], sub[4], sub[5]))
+            elif hasattr(g, "Edges") and hasattr(g, "Volume"):
+                if float(g.Volume) <= 1e-9:
+                    continue
+                for edge in g.Edges:
+                    for p in edge.Tessellate():
+                        _add(p)
+            elif hasattr(g, "Vertices") and hasattr(g, "NumTriangles"):
+                for p in g.Vertices:
+                    _add(p)
+        except Exception:
+            continue
+    if lo[0] is None:
+        return None
+    return (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+
+
+class _Pt(object):
+    def __init__(self, x, y, z):
+        self.X, self.Y, self.Z = x, y, z
+
+
+def is_light_source_geometry(obj, doc):
+    """True, wenn das Geometrieobjekt zur Unterkategorie Lichtquelle (OST_LightingFixtureSource) gehört."""
+    try:
+        gid = getattr(obj, "GraphicsStyleId", None)
+        if gid is None or doc is None:
+            return False
+        gs = doc.GetElement(gid)
+        cat = getattr(gs, "GraphicsStyleCategory", None) if gs is not None else None
+        while cat is not None:
+            try:
+                from Autodesk.Revit.DB import BuiltInCategory
+                cid = getattr(cat, "Id", None)
+                val = getattr(cid, "Value", None)
+                if val is None:
+                    val = getattr(cid, "IntegerValue", None)
+                if val is not None and int(val) == int(BuiltInCategory.OST_LightingFixtureSource):
+                    return True
+            except Exception:
+                pass
+            if (getattr(cat, "Name", u"") or u"").strip().lower() in LIGHT_SOURCE_CATEGORY_NAMES:
+                return True
+            cat = getattr(cat, "Parent", None)
+    except Exception:
+        return False
+    return False
+
+
 DEFAULT_PENDANT_PARAM_NAMES = [
     u"Abstand zw. Leuchte u. Decke",
     u"Pendellänge",
@@ -288,10 +374,17 @@ class FixtureExtractor(object):
                 for g in geo:
                     if isinstance(g, GeometryInstance):
                         sg = g.GetSymbolGeometry()
-                        bb = sg.GetBoundingBox() if sg is not None else None
-                        if bb is not None:
-                            axis = long_axis_from_extents((bb.Max.X - bb.Min.X) * FEET_TO_METERS,
-                                                          (bb.Max.Y - bb.Min.Y) * FEET_TO_METERS)
+                        # Körpergeometrie ohne integrierte Lichtquelle, sonst Rahmen der Symbolgeometrie
+                        doc = getattr(elem, "Document", None)
+                        ext = geometry_extents(sg, lambda o: is_light_source_geometry(o, doc))
+                        if ext is not None:
+                            axis = long_axis_from_extents((ext[3] - ext[0]) * FEET_TO_METERS,
+                                                          (ext[4] - ext[1]) * FEET_TO_METERS)
+                        else:
+                            bb = sg.GetBoundingBox() if sg is not None else None
+                            if bb is not None:
+                                axis = long_axis_from_extents((bb.Max.X - bb.Min.X) * FEET_TO_METERS,
+                                                              (bb.Max.Y - bb.Min.Y) * FEET_TO_METERS)
                         break
         except Exception:
             axis = None
@@ -513,8 +606,25 @@ class FixtureExtractor(object):
         body_top = None
         if cls.USE_GEOMETRY_LIGHT_POINT:
             bmin = bmax = None
+            # Körpergeometrie ohne Lichtquelle: Leuchtenfamilien enthalten oft eine Lichtquelle
+            # (Lichtkegel), die weit unter den Leuchtenkörper reicht und im Umgrenzungsrahmen steckt.
             try:
-                bb = elem.get_BoundingBox(None)
+                from Autodesk.Revit.DB import Options
+                opt = Options()
+                try:
+                    from Autodesk.Revit.DB import ViewDetailLevel
+                    opt.DetailLevel = ViewDetailLevel.Fine
+                except Exception:
+                    pass
+                doc = getattr(elem, "Document", None)
+                ext = geometry_extents(elem.get_Geometry(opt), lambda o: is_light_source_geometry(o, doc))
+                if ext is not None:
+                    bmin = ext[2] * FEET_TO_METERS
+                    bmax = ext[5] * FEET_TO_METERS
+            except Exception:
+                bmin = bmax = None
+            try:
+                bb = elem.get_BoundingBox(None) if bmin is None else None
                 if bb is not None:
                     oz = 0.0
                     try:

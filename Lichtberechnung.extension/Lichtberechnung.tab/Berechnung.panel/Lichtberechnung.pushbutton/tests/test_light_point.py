@@ -113,5 +113,59 @@ class TestLongAxis(unittest.TestCase):
         self.assertIsNone(long_axis_from_extents(None, 1.0))
 
 
+
+class _P(object):
+    def __init__(self, x, y, z):
+        self.X, self.Y, self.Z = x, y, z
+
+
+class _Edge(object):
+    def __init__(self, a, b):
+        self._pts = [a, b]
+
+    def Tessellate(self):
+        return self._pts
+
+
+class _Solid(object):
+    def __init__(self, zmin, zmax, size=2.0, volume=1.0, light_source=False):
+        a, b = _P(0, 0, zmin), _P(size, size, zmax)
+        self.Edges = [_Edge(a, b)]
+        self.Volume = volume
+        self.light_source = light_source
+
+
+class _Line(object):
+    def __init__(self, z):
+        self.z = z
+
+
+class _Instance(object):
+    def __init__(self, items):
+        self._items = items
+
+    def GetInstanceGeometry(self):
+        return self._items
+
+
+class TestBodyGeometry(unittest.TestCase):
+    """Körperhöhe aus der Familiengeometrie ohne integrierte Lichtquelle (Lichtkegel)."""
+
+    def test_light_source_and_lines_are_ignored(self):
+        from revit_adapter.fixture_extractor import geometry_extents
+        # Einbaurasterleuchte: Körper 9,2 ft .. 9,5 ft, Lichtquelle reicht 2 ft tiefer
+        body = _Solid(9.2, 9.5)
+        cone = _Solid(7.2, 9.2, light_source=True)
+        geo = [_Instance([body, cone, _Line(5.0), _Solid(1.0, 1.0, volume=0.0)])]
+        ext = geometry_extents(geo, lambda o: getattr(o, "light_source", False))
+        self.assertAlmostEqual(ext[2], 9.2)
+        self.assertAlmostEqual(ext[5], 9.5)
+
+    def test_without_solids_returns_none(self):
+        from revit_adapter.fixture_extractor import geometry_extents
+        self.assertIsNone(geometry_extents([_Line(1.0)]))
+        self.assertIsNone(geometry_extents(None))
+
+
 if __name__ == "__main__":
     unittest.main()
