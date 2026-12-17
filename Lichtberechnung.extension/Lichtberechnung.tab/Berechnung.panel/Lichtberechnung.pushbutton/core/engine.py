@@ -18,7 +18,7 @@ from .evaluator import evaluate_normative_compliance
 from .evaluator_common import evaluate_secondary_area, compare_normative_profiles
 from .evaluator_ev import calculate_ev_4directions
 from .radiosity import RadiosityEngine, compute_radiosity_indirect_on_points
-from .direct import calculate_direct_contribution
+from .direct import calculate_direct_contribution, nearfield_unresolved
 from .ugr import calculate_ugr
 from .logger import log_warning
 
@@ -213,11 +213,10 @@ class LightingEngine(object):
                 )
                 if contrib > 0.0:
                     pt.add_contribution(lum.id, contrib)
-                    valid, _ratio = lum.check_point_source_validity(pt)
-                    if not valid:
+                    r_near = math.sqrt((pt.x - lum.x) ** 2 + (pt.y - lum.y) ** 2 + (pt.z - lum.z) ** 2)
+                    if nearfield_unresolved(r_near, lum):
                         pt_near = True
                         near_lums.add(lum.id)
-                        r_near = math.sqrt((pt.x - lum.x) ** 2 + (pt.y - lum.y) ** 2 + (pt.z - lum.z) ** 2)
                         if near_min_r is None or r_near < near_min_r:
                             near_min_r = r_near
             if pt_near:
@@ -229,9 +228,9 @@ class LightingEngine(object):
 
         if near_points > 0:
             diag_warnings.append(
-                u"Hinweis (Näherung): An {} von {} Rasterpunkten ist der Abstand zu einer Leuchte kleiner als das 5-fache "
-                u"ihrer größten leuchtenden Abmessung ({} Leuchte(n), kleinster Abstand {:.2f} m). "
-                u"Die Punktquellen-Näherung ist dort ungenauer.".format(near_points, num_points, len(near_lums), near_min_r))
+                u"Hinweis (Näherung): An {} von {} Rasterpunkten liegt eine Leuchte so nah, dass auch ihre Zerlegung in "
+                u"Teilquellen das Kriterium Abstand >= 5 x Quellenmaß nicht erreicht ({} Leuchte(n), kleinster Abstand "
+                u"{:.2f} m). Die Werte sind dort ungenauer.".format(near_points, num_points, len(near_lums), near_min_r))
 
         # 3b. Calculate diffuse indirect illuminance from room interreflections
         include_inter = getattr(settings, "include_interreflections", True)
@@ -316,13 +315,8 @@ class LightingEngine(object):
                 u"Betroffene Typen: {}. Das Ergebnis ist nur eine Grobabschätzung.".format(
                     synthetic_count, u"; ".join(synthetic_types))
             )
+        # Ungeprüfte Vorschlagswerte des Raumtyps: Vermerk an der Normbewertung und im Bericht, kein Hinweis je Raum
         result.requirements_verified = bool(getattr(settings, "requirements_verified", True))
-        if not result.requirements_verified:
-            result.warnings.append(
-                u"Anforderungswerte für Raumtyp '{}' sind Vorschlagswerte und noch nicht gegen den "
-                u"Normtext geprüft (data/requirements_en_12464_1_2021.json, 'verified').".format(
-                    getattr(settings, "room_type", u""))
-            )
         for dw in diag_warnings:
             result.warnings.append(dw)
 

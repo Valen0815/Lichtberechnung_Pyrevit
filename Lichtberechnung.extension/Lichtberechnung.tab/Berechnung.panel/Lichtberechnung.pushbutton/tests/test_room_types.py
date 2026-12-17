@@ -238,13 +238,19 @@ class TestEngineUsesRoomTypeRequirements(unittest.TestCase):
         self.assertIn(u"Verkehrszonen", res.evaluation_areas["walls"].norm_ref)
         if res.ugr and res.ugr.get("available"):
             self.assertAlmostEqual(res.ugr.get("limit"), 28.0)
-        self.assertTrue(any(u"Vorschlagswerte" in w for w in res.warnings))
+        # ungeprüfte Vorschlagswerte: Vermerk am Ergebnis (Normkarte, Bericht), kein Hinweis je Raum
+        self.assertFalse(res.requirements_verified)
+        self.assertFalse(any(u"Vorschlagswerte" in w for w in res.warnings))
+        from core.report import room_type_html
+        self.assertIn(u"noch nicht gegen den Normtext", room_type_html(res, u"Flur"))
 
     def test_office_without_review_warning(self):
         res = self._calc(u"Schreiben, Lesen, Datenverarbeitung (Standard-Büro)")
         self.assertAlmostEqual(res.evaluation_areas["walls"].target_em, 150.0)
         self.assertIn(u"Tab. 34.2", res.evaluation_areas["walls"].norm_ref)
-        self.assertFalse(any(u"Vorschlagswerte" in w for w in res.warnings))
+        self.assertTrue(res.requirements_verified)
+        from core.report import room_type_html
+        self.assertNotIn(u"noch nicht gegen den Normtext", room_type_html(res, u"Büro"))
 
 
 if __name__ == "__main__":

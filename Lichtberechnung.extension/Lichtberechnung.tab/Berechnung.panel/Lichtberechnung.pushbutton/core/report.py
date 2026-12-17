@@ -642,6 +642,17 @@ def _build_ugr_html(ugr):
             u'{}<ul style="font-size:11px; color:#475569; margin:6px 0 0 16px;">{}</ul>').format(body, notes)
 
 
+UNVERIFIED_REQUIREMENTS_NOTE = u"Sollwerte: Vorschlag, noch nicht gegen den Normtext geprüft"
+
+
+def room_type_html(result, room_type, esc=None):
+    """Raumtyp, bei ungeprüften Vorschlagswerten mit kleinem Vermerk."""
+    text = (esc or escape_html)(room_type or u"")
+    if not bool(getattr(result, "requirements_verified", True)):
+        text += u' <span style="font-weight:normal;color:#B45309;">({})</span>'.format(UNVERIFIED_REQUIREMENTS_NOTE)
+    return text
+
+
 def ceiling_note_html(result):
     """Quelle der Deckenhöhe als kleiner Zusatz hinter dem Wert (leer, wenn unbekannt)."""
     label = getattr(result, "ceiling_label", None)
@@ -906,7 +917,7 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
     html = SINGLE_ROOM_HTML_TEMPLATE.format(
         room_name=escape_html(result.room_name),
         room_number=escape_html(result.room_number),
-        room_type=escape_html(result.settings.room_type),
+        room_type=room_type_html(result, result.settings.room_type),
         room_area=result.room_area,
         room_height=getattr(result, "room_height", 2.80),
         ceiling_note=ceiling_note_html(result),
@@ -1290,7 +1301,7 @@ def generate_multi_room_html_report(room_results, project_info=None, cover_image
             status_class=status_class,
             status_label=status_label,
             status_col=status_color,
-            room_type=h(getattr(cs, "room_type", u"")),
+            room_type=room_type_html(r, getattr(cs, "room_type", u""), h),
             room_area=float(getattr(r, "room_area", 0.0) or 0.0),
             room_h=float(getattr(r, "room_height", 2.80) or 2.80),
             ceiling_note=ceiling_note_html(r),

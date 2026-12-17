@@ -122,11 +122,14 @@ class TestIES(unittest.TestCase):
     def test_direct_illuminance_with_ies_and_tilted_luminaire(self):
         pd = IESParser.parse_string(ies())
         # nach unten: E = I / h^2 = 1000 / 4
-        lum = Luminaire("L", "F", "T", x=0.0, y=0.0, z=2.0, photometric_data=pd, luminous_flux=1000.0)
+        # leuchtende Abmessung 0: reine Punktquelle (sonst Teilquellen-Zerlegung im Nahfeld)
+        lum = Luminaire("L", "F", "T", x=0.0, y=0.0, z=2.0, photometric_data=pd, luminous_flux=1000.0,
+                        luminous_length=0.0, luminous_width=0.0)
         e = calculate_direct_contribution(CalculationPoint(0.0, 0.0, 0.0), lum, normal=(0, 0, 1))
         self.assertAlmostEqual(e, 250.0, places=6)
         # 90 Grad geneigt: Strahlachse horizontal (-X); Punkt 2 m davor auf einer Vertikalflaeche
-        tilted = Luminaire("T", "F", "T", x=0.0, y=0.0, z=2.0, tilt=90.0, photometric_data=pd, luminous_flux=1000.0)
+        tilted = Luminaire("T", "F", "T", x=0.0, y=0.0, z=2.0, tilt=90.0, photometric_data=pd, luminous_flux=1000.0,
+                           luminous_length=0.0, luminous_width=0.0)
         e_t = calculate_direct_contribution(CalculationPoint(-2.0, 0.0, 2.0), tilted, normal=(1.0, 0.0, 0.0))
         self.assertAlmostEqual(e_t, 250.0, places=6)
         # und nichts auf dem Boden unter der geneigten Leuchte (gamma = 90 => I = 0)

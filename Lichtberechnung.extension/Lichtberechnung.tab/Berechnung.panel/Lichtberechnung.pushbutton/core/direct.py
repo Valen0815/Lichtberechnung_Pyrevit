@@ -92,21 +92,38 @@ def calculate_direct_contribution(point, luminaire, normal=None, maintenance_fac
     if illuminance <= 0.0:
         return 0.0
 
-    # Optional plausibility check for point-source approximation:
-    if warn_callback and hasattr(luminaire, "check_point_source_validity"):
-        valid, ratio = luminaire.check_point_source_validity(point)
-        if not valid:
-            warn_callback(u"Nahfeld-Warnung (NÄHERUNG): Abstand r ({:.2f} m) < 5x Leuchtenmaß (Verhältnis {:.1f})".format(r, ratio))
+    # Plausibilitätsprüfung: Nahfeld, das auch die Teilquellen-Zerlegung nicht mehr auflöst
+    if warn_callback and nearfield_unresolved(r, luminaire):
+        warn_callback(u"Nahfeld-Warnung (NÄHERUNG): Abstand r ({:.2f} m) zu klein für die Teilquellen-Zerlegung".format(r))
 
     return max(0.0, illuminance)
 
 
 # Teilquellen-Zerlegung im Nahfeld (je Teilquelle gilt wieder etwa r >= 5 x Teilquellenmaß)
 SUBSOURCE_FACTOR = 5.0
-# Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß; 0.0 = aus (reine Punktquelle).
-SUBSOURCE_TRIGGER = 1.0
+# Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß; 0.0 = aus (reine Punktquelle). Mit 5.0 (= SUBSOURCE_FACTOR)
+# gilt das photometrische Grenzabstandskriterium r >= 5 x Quellenmaß überall (für die ganze Leuchte oder je Teilquelle).
+SUBSOURCE_TRIGGER = 1.0  # 5.0 nach Freigabe der Referenzwerte
 MAX_SUBSOURCES_LENGTH = 32
 MAX_SUBSOURCES_WIDTH = 8
+
+
+def nearfield_unresolved(r, luminaire):
+    """
+    True, wenn am Abstand r (m) das Kriterium r >= 5 x Quellenmaß weder für die ganze Leuchte noch für ihre
+    Teilquellen erfüllt ist (Zerlegung ausgeschaltet bzw. auf MAX_SUBSOURCES_* begrenzt).
+    """
+    length_m, width_m = luminous_dimensions(luminaire)
+    if r <= 1e-9:
+        return length_m > 1e-3 or width_m > 1e-3
+    for dim, n_max in ((length_m, MAX_SUBSOURCES_LENGTH), (width_m, MAX_SUBSOURCES_WIDTH)):
+        if dim <= 1e-3 or r >= SUBSOURCE_FACTOR * dim:
+            continue
+        if r >= SUBSOURCE_TRIGGER * dim:
+            return True  # keine Zerlegung bei diesem Abstand
+        if int(math.ceil(SUBSOURCE_FACTOR * dim / r)) > n_max:
+            return True
+    return False
 
 
 def luminous_dimensions(luminaire):

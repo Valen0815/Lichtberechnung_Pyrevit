@@ -2386,6 +2386,12 @@ class LichtberechnungWindow(forms.WPFWindow):
             em_check = u"✓" if getattr(result, "em_met", True) else u"✗"
             u0_check = u"✓" if getattr(result, "u0_met", True) else u"✗"
             self.TxtResultNormDetail.Text = u"{}: Em {} | U0 {}".format(std_name, em_check, u0_check)
+            if not bool(getattr(result, "requirements_verified", True)):
+                self.TxtResultNormDetail.Text += u" · Sollwerte ungeprüft (Vorschlag)"
+                self.TxtResultNormDetail.ToolTip = (u"Die Anforderungswerte dieses Raumtyps sind Vorschlagswerte und noch nicht "
+                                                    u"gegen den Normtext geprüft (data/requirements_en_12464_1_2021.json, 'verified').")
+            else:
+                self.TxtResultNormDetail.ToolTip = None
 
         # Only render heatmap when the Heatmap tab is actually visible to avoid WPF crashes
         is_heatmap_visible = False

@@ -357,7 +357,7 @@ class TestCalculateAll(unittest.TestCase):
         self.assertEqual(r_corr.settings.room_type, CORRIDOR)
         self.assertAlmostEqual(r_corr.settings.target_illuminance, 100.0)
         self.assertAlmostEqual(r_corr.evaluation_areas["walls"].target_em, 50.0)
-        self.assertTrue(any(u"Vorschlagswerte" in m for m in r_corr.warnings))
+        self.assertFalse(r_corr.requirements_verified)
 
         # Raumtyp am Raum gespeichert, Raum ohne Typ gemeldet
         self.assertEqual(office.saved_subcategory_name, OFFICE)
