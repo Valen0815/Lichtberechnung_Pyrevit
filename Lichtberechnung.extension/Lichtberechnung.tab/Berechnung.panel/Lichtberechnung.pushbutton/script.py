@@ -72,6 +72,7 @@ from revit_adapter.common import (
 from revit_adapter.space_extractor import SpaceExtractor, get_level_elevation_ft
 from revit_adapter.fixture_extractor import FixtureExtractor
 from revit_adapter.ceiling_finder import CeilingFinder
+from core.version import version_text
 from core.ceiling import (
     resolve_ceiling_height, parse_length_m, is_plausible as ceiling_is_plausible,
     CEILING_MIN, CEILING_MAX
@@ -113,6 +114,13 @@ class LichtberechnungWindow(forms.WPFWindow):
                 self.Title = u"Lichtberechnung – {}".format(self.doc_title)
         except Exception:
             pass
+        # Stand des Tools sichtbar machen (Abgleich mit dem neuesten Paket)
+        self.tool_version = version_text(cur_dir)
+        try:
+            self.TxtToolVersion.Text = self.tool_version
+        except Exception:
+            pass
+        log_info(u"Lichtberechnung (pyRevit) {} geöffnet für Modell '{}'".format(self.tool_version, self.doc_title))
         self.storage_dir, self.cache_file_path, self.project_name = get_project_storage_info(self.doc)
         self.tool_settings = load_tool_settings(cur_dir)
         FixtureExtractor.USE_GEOMETRY_LIGHT_POINT = bool(self.tool_settings.get("light_point_from_geometry", True))

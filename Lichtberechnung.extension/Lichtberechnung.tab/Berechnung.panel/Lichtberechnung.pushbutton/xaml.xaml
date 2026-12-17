@@ -129,6 +129,7 @@
                     <TextBlock Text="Punktweise Berechnung nach DIN EN 12464-1 und ASR A3.4 · EULUMDAT (LDT) &amp; IES" FontSize="11" Foreground="#94A3B8"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtToolVersion" Text="" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip="Stand des Tools: Version, Datum und Kennung des Code-Stands. Zum Abgleich mit dem neuesten Paket."/>
                     <Button x:Name="BtnReloadModel" Content="⟳ Aus Revit neu einlesen" Style="{StaticResource HeaderButton}" ToolTip="Speichert die eigenen Änderungen, liest alle MEP-Räume und Leuchten neu aus Revit und übernimmt, was andere inzwischen gespeichert haben"/>
                 </StackPanel>
             </Grid>
@@ -755,7 +756,7 @@
                             <!-- Status Card -->
                             <Border Grid.Row="0" Grid.Column="6" x:Name="BorderResultStatus" Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12">
                                 <StackPanel>
-                                    <TextBlock Text="Status Nutzebene" FontSize="11" Foreground="#64748B"/>
+                                    <TextBlock Text="Status Raum (alle Anforderungen)" FontSize="11" Foreground="#64748B"/>
                                     <TextBlock x:Name="TxtResultStatus" Text="Ausstehend" FontSize="16" FontWeight="Bold" Foreground="#64748B"/>
                                     <TextBlock x:Name="TxtResultBelowQuota" Text="0% unter Soll" FontSize="10" Foreground="#64748B"/>
                                 </StackPanel>

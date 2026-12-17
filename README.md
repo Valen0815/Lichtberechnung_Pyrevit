@@ -21,6 +21,13 @@ Soll der Knopf in einem vorhandenen Büro-Reiter erscheinen, kann der Ordner
 `Lichtberechnung.pushbutton` auch in ein `*.panel`-Verzeichnis der Büro-Erweiterung
 kopiert werden.
 
+## Stand prüfen
+
+Oben rechts im Fenster steht der Stand, z. B. „Stand 1.1 · 17.12.2026 · 1a2b3c4“:
+Version, Datum und Kennung des Code-Stands (Git-Commit). Derselbe Text steht beim
+Öffnen im Log. Er ermittelt sich aus dem Git-Ordner der Erweiterung oder, bei einem
+von GitHub geladenen ZIP, aus dem Archiv. Fehlt beides, erscheint „Kennung unbekannt“.
+
 ## Einstellungen
 
 - `config/settings.json`: Büro-Bibliotheken für LDT/IES, Kopieren der Dateien ins
