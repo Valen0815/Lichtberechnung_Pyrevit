@@ -209,12 +209,12 @@ class TestASRProfileRequirements(unittest.TestCase):
         res_b = engine.calculate(room_b, lums_b, settings_norm)
 
         self.assertEqual(res_b.points_count, 38)
-        self.assertAlmostEqual(res_b.em, 335.70, delta=0.1)
-        self.assertAlmostEqual(res_b.em_direct, 281.28, delta=0.1)
-        self.assertAlmostEqual(res_b.em_indirect, 54.42, delta=0.1)
+        self.assertAlmostEqual(res_b.em, 332.45, delta=0.1)
+        self.assertAlmostEqual(res_b.em_direct, 277.50, delta=0.1)
+        self.assertAlmostEqual(res_b.em_indirect, 54.95, delta=0.1)
         self.assertAlmostEqual(res_b.u0, 0.628, delta=0.005)
-        self.assertAlmostEqual(res_b.evaluation_areas["ceiling"].em, 63.02, delta=0.2)
-        self.assertAlmostEqual(res_b.evaluation_areas["walls"].em, 159.23, delta=0.5)
+        self.assertAlmostEqual(res_b.evaluation_areas["ceiling"].em, 63.23, delta=0.2)
+        self.assertAlmostEqual(res_b.evaluation_areas["walls"].em, 160.46, delta=0.5)
 
 
 class TestPhase2jFeatures(unittest.TestCase):
@@ -252,10 +252,10 @@ class TestPhase2jFeatures(unittest.TestCase):
         ceiling_warns = [w for w in res_v1.warnings if u"weniger als 0.01 m unter der Decke" in w]
         self.assertGreaterEqual(len(ceiling_warns), 1)
 
-        self.assertAlmostEqual(res_v1.em, 197.45, delta=0.2)
-        self.assertAlmostEqual(res_v1.em_direct, 164.98, delta=0.2)
-        self.assertAlmostEqual(res_v1.em_indirect, 32.48, delta=0.2)
-        self.assertAlmostEqual(res_v1.u0, 0.787, delta=0.005)
+        self.assertAlmostEqual(res_v1.em, 195.64, delta=0.2)
+        self.assertAlmostEqual(res_v1.em_direct, 162.70, delta=0.2)
+        self.assertAlmostEqual(res_v1.em_indirect, 32.95, delta=0.2)
+        self.assertAlmostEqual(res_v1.u0, 0.781, delta=0.005)
         self.assertAlmostEqual(res_v1.evaluation_areas["ceiling"].em, 38.01, delta=0.2)
 
         # Variante 2: Suspended mounting (z = 2.70 m, 0.10 m unter Decke)
@@ -274,11 +274,11 @@ class TestPhase2jFeatures(unittest.TestCase):
         ceiling_warns_v2 = [w for w in res_v2.warnings if u"weniger als 0.01 m unter der Decke" in w]
         self.assertEqual(len(ceiling_warns_v2), 0)
 
-        self.assertAlmostEqual(res_v2.em, 210.17, delta=0.2)
-        self.assertAlmostEqual(res_v2.em_direct, 171.08, delta=0.2)
-        self.assertAlmostEqual(res_v2.em_indirect, 39.09, delta=0.2)
-        self.assertAlmostEqual(res_v2.u0, 0.729, delta=0.005)
-        self.assertAlmostEqual(res_v2.evaluation_areas["ceiling"].em, 58.84, delta=0.2)
+        self.assertAlmostEqual(res_v2.em, 208.31, delta=0.2)
+        self.assertAlmostEqual(res_v2.em_direct, 168.51, delta=0.2)
+        self.assertAlmostEqual(res_v2.em_indirect, 39.80, delta=0.2)
+        self.assertAlmostEqual(res_v2.u0, 0.723, delta=0.005)
+        self.assertAlmostEqual(res_v2.evaluation_areas["ceiling"].em, 59.44, delta=0.2)
 
     def test_asr_database_rows_1_6_and_3_5_and_3_6(self):
         """Prüft die Aktualisierungen in requirements_asr_a3_4_2023.json."""
@@ -322,8 +322,8 @@ class TestPhase2jFeatures(unittest.TestCase):
         res_a = LightingEngine.calculate(room_a, lums_a, set_asr)
         sr_a = res_a.evaluation_areas["surrounding_room"]
         self.assertEqual(sr_a.points_count, 54)
-        self.assertAlmostEqual(sr_a.em, 180.31, delta=0.2)
-        self.assertAlmostEqual(sr_a.emin, 117.68, delta=0.2)
+        self.assertAlmostEqual(sr_a.em, 178.80, delta=0.2)
+        self.assertAlmostEqual(sr_a.emin, 116.65, delta=0.2)
         self.assertAlmostEqual(sr_a.u0, 0.653, delta=0.005)
 
         # Raum B
@@ -345,9 +345,9 @@ class TestPhase2jFeatures(unittest.TestCase):
         res_b = LightingEngine.calculate(room_b, lums_b, set_asr)
         sr_b = res_b.evaluation_areas["surrounding_room"]
         self.assertEqual(sr_b.points_count, 54)
-        self.assertAlmostEqual(sr_b.em, 279.45, delta=0.2)
-        self.assertAlmostEqual(sr_b.emin, 98.56, delta=0.2)
-        self.assertAlmostEqual(sr_b.u0, 0.353, delta=0.005)
+        self.assertAlmostEqual(sr_b.em, 278.08, delta=0.2)
+        self.assertAlmostEqual(sr_b.emin, 100.11, delta=0.2)
+        self.assertAlmostEqual(sr_b.u0, 0.360, delta=0.005)
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ def calculate_direct_contribution(point, luminaire, normal=None, maintenance_fac
 SUBSOURCE_FACTOR = 5.0
 # Zerlegung ab r < SUBSOURCE_TRIGGER x Leuchtenmaß; 0.0 = aus (reine Punktquelle). Mit 5.0 (= SUBSOURCE_FACTOR)
 # gilt das photometrische Grenzabstandskriterium r >= 5 x Quellenmaß überall (für die ganze Leuchte oder je Teilquelle).
-SUBSOURCE_TRIGGER = 1.0  # 5.0 nach Freigabe der Referenzwerte
+SUBSOURCE_TRIGGER = 5.0  # Teilquellen bis zum 5-fachen Leuchtenmaß (Kriterium Abstand >= 5 x Quellenmaß)
 MAX_SUBSOURCES_LENGTH = 32
 MAX_SUBSOURCES_WIDTH = 8
 

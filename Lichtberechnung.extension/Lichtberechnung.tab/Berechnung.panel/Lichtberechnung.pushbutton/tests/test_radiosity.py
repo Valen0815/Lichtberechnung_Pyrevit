@@ -612,7 +612,7 @@ class TestPhase2RegressionAndMaintenanceFactor(unittest.TestCase):
         """
         Test 7: Regressionstest: Direktanteil in Raum A und B bleibt unverändert zu Phase 1c.
         Raum A: E_m,dir = 233.68 lx (+/- 0.05 lx)
-        Raum B: E_m,dir = 275.51 lx (+/- 0.05 lx)
+        Raum B: E_m,dir = 272.05 lx (+/- 0.05 lx)
         """
         demo_dir = os.path.join(parent_dir, "Demo")
         ldt_path_a = os.path.join(demo_dir, "35470.ldt")
@@ -658,16 +658,16 @@ class TestPhase2RegressionAndMaintenanceFactor(unittest.TestCase):
         # Exakte Regression auf die verifizierten Phase-1c-Direktwerte (mit n_rounding='up')
         self.assertAlmostEqual(res_a.em_direct, 233.68, delta=0.05,
                                msg="Raum A Direktanteil muss exakt 233.68 lx sein (Phase-1c-Regression)")
-        self.assertAlmostEqual(res_b.em_direct, 275.51, delta=0.05,
-                               msg="Raum B Direktanteil muss exakt 275.51 lx sein (Phase-1c-Regression)")
+        self.assertAlmostEqual(res_b.em_direct, 272.05, delta=0.05,
+                               msg="Raum B Direktanteil muss exakt 272.05 lx sein (Phase-1c-Regression)")
 
         # Phase 2f Normatives Raster (n_rounding='nearest', 38 Punkte nach EN 12464-1:2021 5.4):
         settings_norm = CalculationSettings(calc_height=0.75, grid_spacing=0.50, wall_zone_offset=0.50,
                                             maintenance_factor=0.80, indirect_method="radiosity",
                                             n_rounding="nearest")
         res_b_norm = engine.calculate(room_b, lums_b, settings_norm)
-        self.assertAlmostEqual(res_b_norm.em_direct, 281.28, delta=0.05,
-                               msg="Raum B Direktanteil auf Normraster (38 Pkt) muss 281.28 lx betragen")
+        self.assertAlmostEqual(res_b_norm.em_direct, 277.50, delta=0.05,
+                               msg="Raum B Direktanteil auf Normraster (38 Pkt) muss 277.50 lx betragen")
 
     def test_maintenance_factor_linearity_no_mf_squared(self):
         """
