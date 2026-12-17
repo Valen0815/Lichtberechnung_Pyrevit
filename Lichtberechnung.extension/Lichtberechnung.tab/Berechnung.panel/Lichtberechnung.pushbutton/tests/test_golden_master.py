@@ -29,6 +29,10 @@ Abstand >= 5 x Quellenmaß ein; vorher galt die Punktquellen-Näherung schon ab 
 Direkt- und Gesamtwerte auf der Nutzebene sinken um etwa 1-2,5 %, Decken- und Wandwerte
 ändern sich leicht, die Punkt-Hashes in Fall 1-4 ändern sich. Gleiche Werte in
 test_evaluator_asr.py und test_radiosity.py angepasst.
+
+Änderung 2026-12 (vom Nutzer freigegeben): ASR A3.4 "Raumbezogene Beleuchtung (gesamter Raum)"
+wird mit der Randzone der Nutzebene bewertet statt bis an die Wand (w = 0). Betrifft nur die
+Fläche surrounding_room in Fall 4 (und test_evaluator_asr.py).
 """
 
 import unittest
@@ -356,14 +360,14 @@ class TestGoldenMasterRegression(unittest.TestCase):
         self.assertAlmostEqual(task_area.em, 332.45, delta=0.1)
         self.assertAlmostEqual(task_area.u0, 0.624, delta=0.003)
 
-        # Raumbezogene Beleuchtung gesamte Grundfläche (w = 0.0 m)
+        # Raumbezogene Beleuchtung: Grundfläche abzgl. Randzone der Nutzebene (w = 0.50 m, 2026-12 freigegeben)
         self.assertIn("surrounding_room", res.evaluation_areas)
         sr_area = res.evaluation_areas["surrounding_room"]
-        self.assertEqual(sr_area.points_count, 54, "Raum B gesamte Grundfläche w=0.0 m muss genau 54 Punkte haben")
-        self.assertAlmostEqual(sr_area.em, 278.08, delta=0.1, msg="Em gesamte Grundfläche Raum B ASR")
-        self.assertAlmostEqual(sr_area.emin, 100.11, delta=0.1, msg="Emin gesamte Grundfläche Raum B ASR")
-        self.assertAlmostEqual(sr_area.emax, 457.28, delta=0.1, msg="Emax gesamte Grundfläche Raum B ASR")
-        self.assertAlmostEqual(sr_area.u0, 0.360, delta=0.003, msg="U0 gesamte Grundfläche Raum B ASR")
+        self.assertEqual(sr_area.points_count, 38, "Raum B Grundfläche abzgl. Randzone muss genau 38 Punkte haben")
+        self.assertAlmostEqual(sr_area.em, 332.45, delta=0.1, msg="Em Grundfläche Raum B ASR")
+        self.assertAlmostEqual(sr_area.emin, 207.38, delta=0.1, msg="Emin Grundfläche Raum B ASR")
+        self.assertAlmostEqual(sr_area.emax, 463.89, delta=0.1, msg="Emax Grundfläche Raum B ASR")
+        self.assertAlmostEqual(sr_area.u0, 0.624, delta=0.003, msg="U0 Grundfläche Raum B ASR")
 
         # Ev Ergebnisse
         self.assertIsNotNone(res.ev_results)
@@ -381,7 +385,7 @@ class TestGoldenMasterRegression(unittest.TestCase):
 
         # Normative Statusliste
         self.assertFalse(task_area.is_compliant)  # 337 lx < 500 lx
-        self.assertFalse(sr_area.is_compliant)    # 280 lx < 300 lx
+        self.assertTrue(sr_area.is_compliant)     # 332 lx >= 300 lx, U0 0,62 >= 0,50
         self.assertFalse(res.ev_results["is_compliant"]) # 140 lx < 175 lx
 
 

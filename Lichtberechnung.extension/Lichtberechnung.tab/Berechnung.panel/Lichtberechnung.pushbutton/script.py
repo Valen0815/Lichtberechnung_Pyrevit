@@ -60,8 +60,8 @@ from core.room_types import (
     room_type_requirements, norm_row_label, work_posture_for_height
 )
 from core.status import (
-    apply_result_summary, room_status, failed_checks, result_warnings,
-    STATUS_OUTDATED, STATUS_NOT_CALCULATED, STATUS_MISSING_TYPE, STATUS_MET, STATUS_NOT_MET
+    apply_result_summary, room_status, failed_checks, result_warnings, improvement_hints,
+    requirement_checks, STATUS_OUTDATED, STATUS_NOT_CALCULATED, STATUS_MISSING_TYPE, STATUS_MET, STATUS_NOT_MET
 )
 from core.logger import log_info, log_warning, log_error, log_debug, get_last_error
 
@@ -2336,9 +2336,7 @@ class LichtberechnungWindow(forms.WPFWindow):
             self.TxtResultStatus.Foreground = Brushes.Red
             self.BorderResultStatus.Background = Brushes.MistyRose
 
-        self.TxtResultBelowQuota.Text = u"{} Punkte ({:.1f}%) unter Soll".format(
-            result.points_below_target, result.percent_below_target
-        )
+        self.show_requirement_summary(result)
 
         # Target U0 comparison
         if hasattr(self, "TxtResultTargetU0Cmp") and self.TxtResultTargetU0Cmp:
@@ -2519,6 +2517,21 @@ class LichtberechnungWindow(forms.WPFWindow):
         if hasattr(self, "TxtResultNormDetail") and self.TxtResultNormDetail:
             self.TxtResultNormDetail.Text = u"Status aus Zwischenspeicher"
 
+    def show_requirement_summary(self, result):
+        """Status card: failed requirements instead of a point count, plus improvement hints."""
+        checks = requirement_checks(result)
+        failed = [c["text"] for c in checks if not c["met"]]
+        if failed:
+            self.TxtResultBelowQuota.Text = u"✗ " + u"; ".join(failed)
+        elif checks:
+            self.TxtResultBelowQuota.Text = u"Alle {} Anforderungen erfüllt".format(len(checks))
+        else:
+            self.TxtResultBelowQuota.Text = u""
+        if hasattr(self, "BorderResultHints") and self.BorderResultHints:
+            hints = improvement_hints(result) if failed else []
+            self.TxtResultHints.Text = u"\n".join(u"• " + h for h in hints)
+            self.BorderResultHints.Visibility = Visibility.Visible if hints else Visibility.Collapsed
+
     def clear_result_display(self):
         """Clears KPI cards when room is uncalculated."""
         self.TxtResultEm.Text = u"0.0 lx"
@@ -2527,7 +2540,9 @@ class LichtberechnungWindow(forms.WPFWindow):
         self.TxtResultStatus.Text = u"Ausstehend"
         self.TxtResultStatus.Foreground = Brushes.Gray
         self.BorderResultStatus.Background = Brushes.WhiteSmoke
-        self.TxtResultBelowQuota.Text = u"0% unter Soll"
+        self.TxtResultBelowQuota.Text = u""
+        if hasattr(self, "BorderResultHints") and self.BorderResultHints:
+            self.BorderResultHints.Visibility = Visibility.Collapsed
         if hasattr(self, "TxtResultTargetU0Cmp") and self.TxtResultTargetU0Cmp:
             self.TxtResultTargetU0Cmp.Text = u"Soll: ≥ 0.60"
         if hasattr(self, "TxtResultCeilingEm") and self.TxtResultCeilingEm:

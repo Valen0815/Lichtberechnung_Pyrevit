@@ -301,7 +301,7 @@ class TestPhase2jFeatures(unittest.TestCase):
         self.assertIn(u"Schaltgeräteräume", row_36.get("name", ""))
 
     def test_asr_surrounding_room_variant_1_whole_room_grid(self):
-        """ASR Variante 1 (gesamter Raum) w = 0.0 m."""
+        """ASR Variante 1 (gesamter Raum) mit Randzone der Nutzebene (w = 0.50 m)."""
         if not os.path.exists(LDT_OLEVEONF_PATH):
             self.skipTest("Demo LDT not found: " + LDT_OLEVEONF_PATH)
         photo_a = LDTParser.parse_file(LDT_OLEVEONF_PATH)
@@ -322,9 +322,9 @@ class TestPhase2jFeatures(unittest.TestCase):
         res_a = LightingEngine.calculate(room_a, lums_a, set_asr)
         sr_a = res_a.evaluation_areas["surrounding_room"]
         self.assertEqual(sr_a.points_count, 54)
-        self.assertAlmostEqual(sr_a.em, 178.80, delta=0.2)
-        self.assertAlmostEqual(sr_a.emin, 116.65, delta=0.2)
-        self.assertAlmostEqual(sr_a.u0, 0.653, delta=0.005)
+        self.assertAlmostEqual(sr_a.em, 195.64, delta=0.2)
+        self.assertAlmostEqual(sr_a.emin, 152.75, delta=0.2)
+        self.assertAlmostEqual(sr_a.u0, 0.781, delta=0.005)
 
         # Raum B
         if not os.path.exists(LDT_DOWNLIGHT_PATH):
@@ -344,10 +344,10 @@ class TestPhase2jFeatures(unittest.TestCase):
 
         res_b = LightingEngine.calculate(room_b, lums_b, set_asr)
         sr_b = res_b.evaluation_areas["surrounding_room"]
-        self.assertEqual(sr_b.points_count, 54)
-        self.assertAlmostEqual(sr_b.em, 278.08, delta=0.2)
-        self.assertAlmostEqual(sr_b.emin, 100.11, delta=0.2)
-        self.assertAlmostEqual(sr_b.u0, 0.360, delta=0.005)
+        self.assertEqual(sr_b.points_count, 38)
+        self.assertAlmostEqual(sr_b.em, 332.45, delta=0.2)
+        self.assertAlmostEqual(sr_b.emin, 207.38, delta=0.2)
+        self.assertAlmostEqual(sr_b.u0, 0.624, delta=0.005)
 
 
 if __name__ == "__main__":

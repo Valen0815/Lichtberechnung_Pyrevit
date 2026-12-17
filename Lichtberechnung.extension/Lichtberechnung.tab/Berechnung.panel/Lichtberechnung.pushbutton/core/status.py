@@ -182,3 +182,71 @@ STATUS_LABELS = {
 
 def status_label(code):
     return STATUS_LABELS.get(code, u"")
+
+
+# Verbesserungsvorschläge je nicht erfüllter Anforderung (Schlüssel wie in requirement_checks)
+_HINT_EM = (u"Beleuchtungsstärke zu niedrig (es fehlen ca. {pct}): Leuchten mit höherem Lichtstrom "
+            u"oder zusätzliche Leuchten einplanen; Wartungsfaktor (Reinigungsintervall) und "
+            u"Reflexionsgrade des Raums prüfen.")
+_HINT_U0 = (u"Gleichmäßigkeit zu gering: Leuchten gleichmäßiger verteilen (Abstand Leuchte–Wand etwa "
+            u"halber Leuchtenabstand), Leuchtenabstand verringern oder breiter strahlende Optik wählen. "
+            u"Randzone der Nutzebene prüfen (derzeit {w}; bis 0,50 m zulässig, wenn dort keine "
+            u"Sehaufgabe liegt).")
+_HINT_SURR = (u"Umgebungsbereich zu dunkel: Leuchten auch außerhalb der Sehaufgabe vorsehen oder "
+              u"die Sehaufgabe enger abgrenzen.")
+_HINT_WALLS = (u"Wände zu dunkel: Leuchten näher an die Wände setzen, breitstrahlende Leuchten oder "
+               u"Wandfluter verwenden, hellere Wandflächen (höherer Reflexionsgrad).")
+_HINT_CEILING = (u"Decke zu dunkel: Leuchten mit Lichtanteil nach oben (Pendel- oder Anbauleuchten mit "
+                 u"Indirektanteil) wählen, hellere Decke (Reflexionsgrad ≥ 0,7).")
+_HINT_VERTICAL = (u"Vertikale/zylindrische Beleuchtungsstärke zu gering: breitstrahlende Leuchten, "
+                  u"Leuchten nicht nur über der Raummitte, hellere Wände.")
+_HINT_UGR = (u"Blendung zu hoch ({ugr}): Leuchten mit niedrigerem UGR-Wert laut Datenblatt wählen "
+             u"(z. B. Mikroprisma- oder Darklight-Optik), mehr Leuchten mit geringerem Lichtstrom statt "
+             u"weniger starker, Leuchten längs zur Hauptblickrichtung ausrichten, hellere Wände und Decke. "
+             u"Der UGR wird im Neuzustand (ohne Wartungsfaktor) gerechnet.")
+
+
+def improvement_hints(result):
+    """
+    Short suggestions what the planner can change to meet the failed requirements,
+    in the order of the failed checks, without duplicates. Empty list if all are met.
+    """
+    hints = []
+
+    def add(text):
+        if text not in hints:
+            hints.append(text)
+
+    for c in requirement_checks(result):
+        if c.get("met"):
+            continue
+        key = c.get("key") or u""
+        if key == "em":
+            try:
+                pct = max(0.0, 1.0 - float(c["actual"]) / float(c["target"])) * 100.0
+                pct_txt = u"{:.0f} %".format(max(1.0, pct))
+            except (TypeError, ValueError, ZeroDivisionError):
+                pct_txt = u"–"
+            add(_HINT_EM.format(pct=pct_txt))
+        elif key.endswith("_u0") and key.split("_u0")[0] in ("walls",):
+            add(_HINT_WALLS)
+        elif key.endswith("_u0") and key.split("_u0")[0] in ("ceiling",):
+            add(_HINT_CEILING)
+        elif key == "u0" or key.endswith("_u0"):
+            grid = getattr(result, "grid_info", None) or {}
+            try:
+                w_txt = (u"{:.2f} m".format(float(grid.get("wall_zone_offset", 0.0)))).replace(u".", u",")
+            except (TypeError, ValueError):
+                w_txt = u"–"
+            add(_HINT_U0.format(w=w_txt))
+        elif key in ("surrounding", "surrounding_room", "background"):
+            add(_HINT_SURR)
+        elif key == "walls":
+            add(_HINT_WALLS)
+        elif key == "ceiling":
+            add(_HINT_CEILING)
+        elif key in ("cylindrical", "ev"):
+            add(_HINT_VERTICAL)
+        elif key == "ugr":
+            add(_HINT_UGR.format(ugr=c.get("text", u"UGR")))
+    return hints

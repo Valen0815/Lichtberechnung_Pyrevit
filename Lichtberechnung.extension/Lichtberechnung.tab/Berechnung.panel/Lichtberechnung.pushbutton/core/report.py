@@ -16,7 +16,7 @@ import shutil
 import base64
 import tempfile
 
-from .status import all_requirements_met, failed_checks
+from .status import all_requirements_met, failed_checks, improvement_hints
 from .templates import (
     NORM_AREAS_TABLE_TEMPLATE,
     SINGLE_ROOM_HTML_TEMPLATE,
@@ -707,6 +707,14 @@ def generate_html_report(result, project_name=None, revit_version=None, output_p
             warning_banner_html = u'<div class="alert-box" style="background:#fffbeb; border:1.5px solid #f59e0b; color:#92400e; padding:10px 14px; border-radius:6px; margin:14px 0; font-size:13px; line-height:1.4;"><strong>⚠️ Hinweis:</strong> {}</div>'.format(msg_txt)
         else:
             warning_banner_html = u'<div class="alert-box" style="background:#fef2f2; border:2px solid #dc2626; color:#991b1b; padding:10px 14px; border-radius:6px; margin:14px 0; font-size:13px; line-height:1.4;"><strong>⛔ Kein normativer Nachweis möglich:</strong> {}</div>'.format(msg_txt)
+
+    hints = improvement_hints(result) if not is_met else []
+    if hints:
+        warning_banner_html += (
+            u'<div class="alert-box" style="background:#eff6ff; border:1.5px solid #3b82f6; color:#1e3a8a; '
+            u'padding:10px 14px; border-radius:6px; margin:14px 0; font-size:13px; line-height:1.4;">'
+            u'<strong>Verbesserungsvorschläge:</strong><br/>{}</div>').format(
+                u"<br/>".join(u"• " + escape_html(h) for h in hints))
 
     norm_std = getattr(result, "evaluation_standard", "EN 12464-1:2021")
     grid_i = getattr(result, "grid_info", {})

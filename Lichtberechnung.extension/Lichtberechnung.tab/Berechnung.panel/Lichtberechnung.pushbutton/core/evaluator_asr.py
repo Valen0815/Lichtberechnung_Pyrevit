@@ -86,12 +86,14 @@ def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, setti
         target_surr = target_em_task
     target_u0_surr = 0.50
 
-    # Variante 1: Raumbezogene Beleuchtung auf gesamtem Raum (ASR A3.4 6.2 Abs. 4)
+    # Variante 1: Raumbezogene Beleuchtung auf gesamtem Raum (ASR A3.4 6.2 Abs. 4).
+    # Randstreifen wie bei der Nutzebene: Wandnahe Punkte ohne Sehaufgabe bleiben unberücksichtigt
+    # (wie DIALux und AMEV "Beleuchtung" 3.3.1; vom Nutzer so festgelegt).
     pts_room = generate_calculation_grid(
         room_geometry,
         grid_spacing=settings.grid_spacing,
         calc_height=settings.calc_height,
-        wall_zone_offset=0.0,
+        wall_zone_offset=w_offset,
         grid_profile=profile
     )
     em_sr, emin_sr, emax_sr, u0_sr, cnt_sr = evaluate_secondary_area(
@@ -105,7 +107,7 @@ def evaluate_normative_areas_asr(result, room_geometry, active_luminaires, setti
         em=em_sr, emin=emin_sr, emax=emax_sr, u0=u0_sr,
         target_em=target_surr, target_u0=target_u0_surr,
         points_count=cnt_sr, is_proposal=False, omitted=False,
-        geometry_desc=u"Gesamte Grundfläche inkl. Randband (w = 0.0 m nach ASR 6.2 Abs. 4)"
+        geometry_desc=u"Gesamte Grundfläche abzgl. Randzone der Nutzebene (w = {:.2f} m)".format(w_offset)
     )
 
     # Variante 2: Umgebungsbereich bei Teilfläche / Randband (ASR A3.4 6.2 Abs. 5)

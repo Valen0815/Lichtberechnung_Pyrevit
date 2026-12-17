@@ -714,6 +714,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="8"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -758,7 +759,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Status Raum (alle Anforderungen)" FontSize="11" Foreground="#64748B"/>
                                     <TextBlock x:Name="TxtResultStatus" Text="Ausstehend" FontSize="16" FontWeight="Bold" Foreground="#64748B"/>
-                                    <TextBlock x:Name="TxtResultBelowQuota" Text="0% unter Soll" FontSize="10" Foreground="#64748B"/>
+                                    <TextBlock x:Name="TxtResultBelowQuota" Text="" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 
@@ -796,6 +797,14 @@
                                     <TextBlock Text="Norm-Konformität" FontSize="10" Foreground="#64748B"/>
                                     <TextBlock x:Name="TxtResultNormCompliance" Text="Ausstehend" FontSize="13" FontWeight="Bold" Foreground="#64748B"/>
                                     <TextBlock x:Name="TxtResultNormDetail" Text="Regelwerk: DIN EN 12464-1" FontSize="9" Foreground="#64748B"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Verbesserungsvorschläge (nur bei nicht erfüllten Anforderungen) -->
+                            <Border Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="7" x:Name="BorderResultHints" Visibility="Collapsed" Background="#EFF6FF" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="So lässt sich das Ergebnis verbessern" FontSize="11" FontWeight="SemiBold" Foreground="#1E3A8A"/>
+                                    <TextBlock x:Name="TxtResultHints" Text="" FontSize="11" Foreground="#1E3A8A" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
